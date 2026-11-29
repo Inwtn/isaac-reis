@@ -104,6 +104,37 @@
     opacity: 0;
     transition: opacity .12s linear;
   }
+  /* About opens as a cyan ring while its copy comes into focus. */
+  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="about"] .panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: calc(1 - var(--portal-open));
+    background: radial-gradient(circle at center,
+      #46ecff09 0 calc(var(--portal-open) * 65vmax - 4px),
+      #46ecff99 calc(var(--portal-open) * 65vmax),
+      transparent calc(var(--portal-open) * 65vmax + 4px));
+  }
+  /* Experience enters from the left; Education unfolds from the top. */
+  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="experience"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) :is(.portalRim, .panel) {
+    clip-path: inset(0 calc((1 - var(--portal-open)) * 72%) 0 0);
+  }
+  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="education"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) :is(.portalRim, .panel) {
+    clip-path: inset(0 0 calc((1 - var(--portal-open)) * 72%) 0);
+  }
+  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="experience"] .portalRim {
+    background: repeating-linear-gradient(90deg, var(--portal-tone) 0 4px, var(--portal-frame) 4px 7px, var(--portal-tone) 7px 11px);
+  }
+  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="experience"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) .panel > * {
+    transform: translateX(calc((1 - var(--portal-open)) * -10vw)) scale(calc(var(--portal-content-scale) + (1 - var(--portal-content-scale)) * var(--portal-open)));
+    transform-origin: left center;
+  }
+  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="education"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) .panel > * {
+    transform: translateY(calc((1 - var(--portal-open)) * -12svh)) scale(calc(var(--portal-content-scale) + (1 - var(--portal-content-scale)) * var(--portal-open)));
+    transform-origin: center top;
+  }
 }
 @media (max-width: 760px) {
   .sceneTrack { --portal-side: 16%; --portal-cut: 28px; --portal-content-scale: .57; }

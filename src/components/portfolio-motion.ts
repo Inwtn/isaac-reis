@@ -115,7 +115,7 @@ export function attachPortfolioMotion(root: HTMLElement) {
     root.dataset.portalMotion = "";
     const sections = Array.from(root.querySelectorAll<HTMLElement>("[data-scene-entry]"));
     const aboutSection = sections.find(section => section.dataset.sceneEntry === "about");
-    const aboutContent = aboutSection?.querySelector<HTMLElement>(".sceneContent");
+    const aboutContent = aboutSection?.querySelector<HTMLElement>("[data-scene-content]");
 
     for (const [index, section] of sections.entries()) {
       const previous = sections[index - 1];
@@ -135,6 +135,17 @@ export function attachPortfolioMotion(root: HTMLElement) {
       const pin = section.querySelector<HTMLElement>("[data-scene-pin]") ?? section;
       if (section === aboutSection) {
         if (aboutContent) {
+          const updateAboutOpening = (trigger: ScrollTrigger) => {
+            const progress = trigger.progress;
+            section.style.setProperty("--portal-open", String(progress * progress * (3 - 2 * progress)));
+          };
+          ScrollTrigger.create({
+            trigger: section,
+            start: "top bottom",
+            end: "center center",
+            onUpdate: updateAboutOpening,
+            onRefresh: updateAboutOpening,
+          });
           // Register after the Projects pin so ScrollTrigger measures the
           // section positions with the correct pin spacing already in place.
           gsap.timeline({

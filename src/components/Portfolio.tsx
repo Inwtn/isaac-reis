@@ -133,7 +133,7 @@ export function Portfolio({locale}: {locale: Locale}) {
         </div>
       </PortalSection>
       <PortalSection id={a.about} heading="about-title" theme="about" variant="full" panelClass={styles.about}>
-        <div className={styles.sceneContent}>
+        <div className={styles.sceneContent} data-scene-content>
             <div className={styles.sectionSignal}><Signal sector="sobre" /></div>
             <div className={styles.aboutLead}>
               <h2 id="about-title">{t.aboutTitle}<span>.</span></h2>
