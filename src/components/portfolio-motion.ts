@@ -158,14 +158,6 @@ export function attachPortfolioMotion(root: HTMLElement) {
             },
           }).fromTo(aboutContent, { opacity: .3, y: 12, scale: .97 }, { opacity: 1, y: 0, scale: 1, duration: 1, ease: "none" });
         }
-        ScrollTrigger.create({
-          trigger: section,
-          pin,
-          pinSpacing: true,
-          anticipatePin: 1,
-          start: "center center",
-          end: () => `+=${innerHeight}`,
-        });
         continue;
       }
 

@@ -117,23 +117,16 @@
       #46ecff99 calc(var(--portal-open) * 65vmax),
       transparent calc(var(--portal-open) * 65vmax + 4px));
   }
-  /* Experience enters from the left; Education unfolds from the top. */
+  /* Move the content with the center of the opening as it grows from the left. */
   .orbit[data-portal-motion] .sceneTrack[data-scene-entry="experience"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) :is(.portalRim, .panel) {
     clip-path: inset(0 calc((1 - var(--portal-open)) * 72%) 0 0);
-  }
-  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="education"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) :is(.portalRim, .panel) {
-    clip-path: inset(0 0 calc((1 - var(--portal-open)) * 72%) 0);
   }
   .orbit[data-portal-motion] .sceneTrack[data-scene-entry="experience"] .portalRim {
     background: repeating-linear-gradient(90deg, var(--portal-tone) 0 4px, var(--portal-frame) 4px 7px, var(--portal-tone) 7px 11px);
   }
   .orbit[data-portal-motion] .sceneTrack[data-scene-entry="experience"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) .panel > * {
-    transform: translateX(calc((1 - var(--portal-open)) * -10vw)) scale(calc(var(--portal-content-scale) + (1 - var(--portal-content-scale)) * var(--portal-open)));
-    transform-origin: left center;
-  }
-  .orbit[data-portal-motion] .sceneTrack[data-scene-entry="education"]:not(:target):not([data-portal-passed]):not(:has(:focus-visible)) .panel > * {
-    transform: translateY(calc((1 - var(--portal-open)) * -12svh)) scale(calc(var(--portal-content-scale) + (1 - var(--portal-content-scale)) * var(--portal-open)));
-    transform-origin: center top;
+    transform: translateX(calc((1 - var(--portal-open)) * -36vw)) scale(calc(.27 + .73 * var(--portal-open)));
+    transform-origin: center center;
   }
 }
 @media (max-width: 760px) {
@@ -191,6 +184,25 @@
 @media (prefers-reduced-motion: no-preference) { :global(html[data-project-flight]) { overflow: hidden; } }
 .footer { color: var(--muted); font-size: 14px; }
 .careerInner { width: min(100%, 760px); text-align: left; }
+.sceneTrack[data-scene-entry="experience"] .careerInner {
+  position: relative;
+  padding-left: clamp(20px, 3vw, 34px);
+  border-left: 2px solid #e9ad65;
+}
+.sceneTrack[data-scene-entry="experience"] .careerInner::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  background: #ffe08a;
+  box-shadow: 0 0 16px #ffce5980, 0 38px 0 -4px #91683a, 0 54px 0 -4px #91683a;
+}
+.sceneTrack[data-scene-entry="experience"] .currentWork {
+  position: relative;
+  border-top-color: #e7ad664d;
+}
 .careerInner h2 { font-size: clamp(40px, 6vw, 70px); margin-bottom: 26px; }
 .careerInner h3 { margin: 3px 0; font: 600 clamp(20px, 3vw, 27px)/1.2 var(--font-display), sans-serif; }
 .careerInner p { margin: 5px 0; }
