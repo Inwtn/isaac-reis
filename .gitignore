@@ -8,3 +8,6 @@ coverage/
 .DS_Store
 _ref/
 next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example

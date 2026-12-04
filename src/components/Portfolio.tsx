@@ -13,6 +13,7 @@ import { ProjectArtwork } from "./ProjectArtwork";
 import { PixelCursor } from "@/src/components/PixelCursor";
 import { AnimatedAvatar } from "./AnimatedAvatar";
 import { ProjectLink } from "./ProjectLink";
+import { AnalyticsGate } from "./AnalyticsGate";
 import styles from "@/app/orbit.module.css";
 
 // Run before the browser can restore the previous position or jump to its old fragment.
@@ -190,7 +191,7 @@ export function Portfolio({locale}: {locale: Locale}) {
       <PortalSection id={a.contact} heading="contact-title" theme="contact" variant="compact" panelClass={styles.contact}>
         <div className={styles.sceneContent}>
           <div className={styles.sectionSignal}><Signal sector="contato" /></div>
-          <h2 id="contact-title">{t.contactTitle}<span>{locale === "pt" ? "?" : "."}</span></h2>
+          <h2 id="contact-title">{t.contactTitle}<AnalyticsGate locale={locale} symbol={locale === "pt" ? "?" : "."} /></h2>
           <Contact locale={locale} />
           <footer className={styles.footer}><span>© {new Date().getFullYear()} {site.name}</span><Link href={pathFor(locale,"privacy")}>{t.privacy}</Link></footer>
           <a className={styles.return} href={`#${a.home}`}>{t.home} <span aria-hidden="true">↻</span></a>
