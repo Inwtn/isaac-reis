@@ -5,14 +5,21 @@ type RedisResult = { result?: unknown; error?: string };
 type Command = (string | number)[];
 const prefix = "portfolio:analytics:v1";
 
+function redisConnection() {
+  return {
+    url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN,
+  };
+}
+
 export function analyticsConfigured() {
-  return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN &&
+  const { url, token } = redisConnection();
+  return Boolean(url && token &&
     process.env.ANALYTICS_PASSWORD && process.env.ANALYTICS_SESSION_SECRET);
 }
 
 async function redis(commands: Command[]): Promise<unknown[]> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { url, token } = redisConnection();
   if (!url || !token) throw new Error("Analytics storage is not configured");
   const response = await fetch(`${url.replace(/\/$/, "")}/pipeline`, {
     method: "POST",

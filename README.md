@@ -21,8 +21,8 @@ Com movimento reduzido, o cenário fica estático e a página termina no contato
 
 Na seção de contato, clique três vezes no ponto amarelo de **Let’s talk.** para abrir o painel. Em português, o acesso fica no **?** de **Vamos conversar?** A senha é verificada no servidor. O painel mostra visitas (sessões de navegação), visualizações de páginas, países e cidades aproximados, páginas mais vistas e domínios que trouxeram visitas. Os dados começam a ser registrados somente depois da configuração abaixo; não há histórico anterior.
 
-1. Crie um banco Redis na Upstash e copie a URL e o token REST.
-2. Configure na Vercel as quatro variáveis de `.env.example` para o ambiente de produção. Use uma senha longa e um segredo aleatório separado para `ANALYTICS_SESSION_SECRET`.
-3. Faça um novo deploy. Para testar localmente, use `.env.local` com os mesmos nomes.
+1. Conecte um banco Upstash Redis ao projeto na Vercel. A integração cria `KV_REST_API_URL` e `KV_REST_API_TOKEN` automaticamente. Se usar uma conta Upstash separada, configure `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` no lugar dessas variáveis.
+2. Configure `ANALYTICS_PASSWORD` e `ANALYTICS_SESSION_SECRET` como segredos de produção. Use uma senha longa e um segredo aleatório separado.
+3. Faça um novo deploy. Para testar localmente, use `.env.local` com os nomes mostrados em `.env.example`.
 
 O servidor não armazena endereços IP nem URLs completas de referência. O identificador de visita fica no `sessionStorage` do navegador; os dados de país e cidade vêm dos cabeçalhos de geolocalização da Vercel. Fora da Vercel, a localização aparece como desconhecida.
