@@ -1,28 +1,42 @@
-# Isaac Almeida — Portfólio
+# Isaac Almeida, a film in fifteen shots
 
-Portfólio em Next.js com uma cidade espacial em pixel art desenhada em Canvas 2D. A rolagem move as camadas da cidade, do terreno e das estrelas. Depois do contato, a travessia recomeça. Os três sinais opcionais ficam salvos no mesmo navegador.
+Portfolio told as one continuous camera take through a sumi-e valley. Scrolling rolls the film; the end joins the beginning.
 
-```sh
-pnpm install
-pnpm dev
+| Layer | What | For |
+|---|---|---|
+| Base | Next.js 16, React 19, TypeScript | static pages, deploy on Vercel |
+| 3D | three.js, React Three Fiber, drei, postprocessing | the valley, torii, hanging scrolls, ensō, lanterns, ema, Fuji |
+| Shaders | hand-written GLSL, WebGL 2 | ink-wash mountains, ground, ensō, Fuji, and the living-ink fluid over the frame |
+| Motion | GSAP + ScrollTrigger, Lenis (infinite) | smooth endless scroll, one trigger per shot, the reel, letterbox cuts |
+| UI | Framer Motion | captions word by word, shot list, opening card |
+
+```bash
+npm install
+npm run dev            # http://localhost:3000
+npm run build          # production build (Vercel)
+STATIC=1 npm run build # static export to out/
 ```
 
-Abra http://127.0.0.1:3000. Para validar a produção, execute `pnpm build`, inicie `pnpm start` e rode `pnpm verify` em outro terminal.
+Where things live:
+- `lib/content.ts`: all text in English and Portuguese, the projects, and the shot list (where each shot sits on the loop).
+- `lib/path.ts`: the camera's closed path.
+- `components/world/World.tsx`: every set piece of the film and the camera rig.
+- `components/world/materials.ts`: the ink shaders.
+- `lib/ink.ts`: the fluid simulation (pointer smoke, click drops, ink cuts between shots).
+- `components/ui/*`: letterbox HUD, captions, top bar, opening card.
 
-O site abre em inglês em `/` e tem versão portuguesa em `/pt`. O seletor PT/EN fica sempre visível ao lado do menu e mantém a seção em que o visitante está.
+## v2
+- Click to enter: the loader waits on black; the click starts the sound, the ink boils into smoke, then opens.
+- Brush prelude (`components/ui/Calligraphy.tsx`): the first 10% of the scroll is a scrubbed animation; a brush writes the name, then アイザック and the seal. Scrolling back unwrites it.
+- Living-ink name: the name letters are filled by the fluid simulation (`lib/ink.ts`, `setName`).
+- Old film look (`components/world/OldFilm.tsx`): silver tone, gate weave, flicker, dust, scratches, edge burn. Letterbox bars stay on.
+- Music (`lib/flute.ts`): a shakuhachi synthesized live with Web Audio (miyako-bushi scale, breath, bends, drone, reverb). Drop a licensed `public/audio/flute.mp3` to use a real recording instead. Sound toggle in the top bar.
+- Scroll: Lenis infinite; when you stop, the camera settles on the next composed shot; shot index on the right edge.
 
-- Edite perfil e contato em `content/site.ts`.
-- Edite a lista e os detalhes dos trabalhos em `content/projects.ts`.
-- A arte do cenário está em `src/components/pixel-world.ts`, o avatar completo em `public/isaac-avatar-full.png`, a coleção em `src/components/Journey.tsx` e o layout em `app/orbit.module.css`.
-
-Com movimento reduzido, o cenário fica estático e a página termina no contato. Links diretos como `/#contact` funcionam sem JavaScript.
-
-## Estatísticas privadas
-
-Na seção de contato, clique três vezes no ponto amarelo de **Let’s talk.** para abrir o painel. Em português, o acesso fica no **?** de **Vamos conversar?** A senha é verificada no servidor. O painel mostra visitas (sessões de navegação), visualizações de páginas, países e cidades aproximados, páginas mais vistas e domínios que trouxeram visitas. Os dados começam a ser registrados somente depois da configuração abaixo; não há histórico anterior.
-
-1. Conecte um banco Upstash Redis ao projeto na Vercel. A integração cria `KV_REST_API_URL` e `KV_REST_API_TOKEN` automaticamente. Se usar uma conta Upstash separada, configure `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` no lugar dessas variáveis.
-2. Configure `ANALYTICS_PASSWORD` e `ANALYTICS_SESSION_SECRET` como segredos de produção. Use uma senha longa e um segredo aleatório separado.
-3. Faça um novo deploy. Para testar localmente, use `.env.local` com os nomes mostrados em `.env.example`.
-
-O servidor não armazena endereços IP nem URLs completas de referência. O identificador de visita fica no `sessionStorage` do navegador; os dados de país e cidade vêm dos cabeçalhos de geolocalização da Vercel. Fora da Vercel, a localização aparece como desconhecida.
+## v3
+- Real brush painting (`lib/brush.ts`): every stroke is painted by 26 simulated bristles, each with its own ink load, so strokes pool at the entry, run dry into kasure streaks, bleed a little into the paper and throw drops on flicked endings.
+- The name is written from hand-drawn letter strokes (`lib/latin.ts`); アイザック follows real stroke order from KanjiVG (`lib/kana.ts`, CC BY-SA 3.0, https://kanjivg.tagaini.net).
+- 3D fude (`components/ui/Brush3D.tsx`): bamboo handle with nodes, lacquered ferrule, red cord, a hair tuft that bends against the motion and flattens under pressure, with a shadow that separates when it lifts.
+- Custom cursor (vermilion drop + ink ring) instead of the arrow; the ink smoke still follows the pointer.
+- World: vermilion torii with a swept black kasagi and a gold plaque, oni masks (jade, indigo, vermilion), kitsune masks, ema rack with omamori, kakejiku in brocade mounts with gold ichimonji, warm stone lanterns, dusk sky with a red sun and gold-edged clouds, coloured atmospheric mountains, mist, sumi pines, sakura petals and hitodama.
+- Type: Shippori Mincho for titles, Zen Kaku Gothic New for the interface, Yuji for brush lettering.
