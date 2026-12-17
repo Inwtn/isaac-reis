@@ -33,7 +33,6 @@ Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; 
 - Never embed other artists' copyrighted images (his dragon reference images were other people's art).
 
 ## Known issues / next steps
-- A thin diagonal line shows near the sun at the start of the film (probably the Fuji plane edge or a stray mesh) — find and fix.
 - Verify the live site on mobile (hero framing keeps the face; captions vs. props).
 - Possible: torii, lanterns and ema rack drawn as paintings too (offered, not requested yet).
 - If analytics are wanted again, port them from `legacy-portfolio`.

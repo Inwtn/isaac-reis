@@ -266,18 +266,24 @@ function Ema() {
 /* ---------- the last view: a snow-capped mountain ---------- */
 function Fuji() {
   const pos = subjects[idx('contact')]; const { camera } = useThree();
-  const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+  const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uShow: { value: 1 } },
     vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + `varying vec2 vU;void main(){float u=(vU.x-.5)*2.;float au=abs(u);
+    fragmentShader: NOISE + `uniform float uShow;varying vec2 vU;void main(){float u=(vU.x-.5)*2.;float au=abs(u);
       float top=.8-pow(au,.72)*.64+(n2(vec2(vU.x*40.,1.))-.5)*.008;top=min(top,.76+(n2(vec2(vU.x*90.,3.))-.5)*.01);
       float y=vU.y;if(y>top)discard;float d=top-y;
       float sl=top-.14-abs(sin(u*23.))*.05*(1.-au)-n2(vec2(u*14.,2.))*.05;float snow=step(sl,y)*step(au,.42);
       float wash=(exp(-d*9.)*.55+.2)*(.7+fbm(vec2(vU.x*30.,y*3.))*.5);float a=wash*(1.-smoothstep(.05,.6,d)*.92);a=mix(a,0.,snow);
       a=max(a,smoothstep(.006,0.,d)*.9);a*=smoothstep(.95,.35,au)*smoothstep(0.,.3,y);
       vec3 col=mix(vec3(.17,.22,.36),vec3(.08,.08,.1),smoothstep(.0,.3,d));
-      gl_FragColor=vec4(col,a*.85);}` }), []);
+      gl_FragColor=vec4(col,a*.85*uShow);}` }), []);
   const ref = useRef<THREE.Mesh>(null!);
-  useFrame(() => { if (ref.current) ref.current.lookAt(camera.position.x, ref.current.position.y, camera.position.z); });
+  useFrame(() => { if (!ref.current) return; ref.current.lookAt(camera.position.x, ref.current.position.y, camera.position.z);
+    // it belongs to the last shots: elsewhere this huge backdrop showed one slope of its ink outline as a thin
+    // diagonal line across the sky (at the start of the film it cut right through the sun). It rises in over the
+    // last shots and is gone before the loop comes round to the opening again.
+    const f = ((film.u % 1) + 1) % 1, S = THREE.MathUtils.smoothstep;
+    mat.uniforms.uShow.value = S(f, 0.78, 0.88) * (1 - S(f, 0.985, 0.999));
+    ref.current.visible = mat.uniforms.uShow.value > 0.001; });
   return <mesh ref={ref} material={mat} position={[pos.x, 70, pos.z]} renderOrder={-1}><planeGeometry args={[900, 270]} /></mesh>;
 }
 
