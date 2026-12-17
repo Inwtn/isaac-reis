@@ -4,10 +4,10 @@ A flat image has no layers, so they are made here by hand-traced geometry + colo
   map.png    R = dragon alpha (body, head, mane, arm, whiskers)
              G = 'loose' weight: whiskers / mane strands that flutter, grows toward the tips
              B = water weight (waves) - the indigo of the waves; the light foam stays almost still
-  aux.png    (half size) R = cloud region (sways on the plate), G = depth for the parallax (waves = near),
+  aux-map.png    (half size) R = cloud region (sways on the plate), G = depth for the parallax (waves = near),
              B = position along the dragon's spine (0 head .. 1 tail)
 Run:  python3 scripts/hero_masks.py path/to/original.png   (needs numpy + opencv-python)
-      writes public/hero/print.jpg, plate.jpg, map.png, aux.png. Coordinates were traced on a 1672x941 print."""
+      writes public/hero/print.jpg, plate.jpg, map.png, aux-map.png. Coordinates were traced on a 1672x941 print."""
 import numpy as np, cv2, sys, os
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = cv2.imread(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else os.path.join(root, 'public/hero/print.jpg'))
@@ -89,7 +89,7 @@ cloud *= (1 - cv2.GaussianBlur(np.clip(a * 3, 0, 1), (0, 0), 10)) * (1 - cv2.Gau
 cloud = np.clip((cloud - 0.25) / 0.5, 0, 1)
 depth = cv2.GaussianBlur(zone, (0, 0), 60)                 # near (waves) = 1, sky = 0, for the parallax
 aux = np.dstack([np.clip(tmap * 255, 0, 255), np.clip(depth * 255, 0, 255), np.clip(cloud * 255, 0, 255)]).astype(np.uint8)  # BGR -> RGB = cloud, depth, spine t
-cv2.imwrite(os.path.join(root, 'public/hero/aux.png'), cv2.resize(aux, (W // 2, H // 2), interpolation=cv2.INTER_AREA))
+cv2.imwrite(os.path.join(root, 'public/hero/aux-map.png'), cv2.resize(aux, (W // 2, H // 2), interpolation=cv2.INTER_AREA))
 
 # clean plate
 hole = (cv2.dilate((a > 0.02).astype(np.uint8) * 255, np.ones((15, 15), np.uint8)))

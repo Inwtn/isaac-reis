@@ -2,7 +2,7 @@
    Inputs (public/hero, made by scripts/hero_masks.py from the single flat print):
      print.jpg  the original            plate.jpg  same print with the dragon painted out
      map.png    R dragon alpha, G loose (whiskers/mane), B water
-     aux.png    R cloud region, G depth (parallax), B position along the spine
+     aux-map.png    R cloud region, G depth (parallax), B position along the spine
    The dragon is drawn from the original over the plate, displaced by a field that follows its spine,
    so the background is never dragged along with the body. Every motion repeats every LOOP seconds. */
 
@@ -126,7 +126,7 @@ export class DragonPrint {
     for (const n of ['uSrc', 'uPlate', 'uMap', 'uAux', 'uView', 'uOff', 'uPar', 'uScale', 'uTime', 'uP', 'uSpine']) this.u[n] = gl.getUniformLocation(p, n);
     gl.uniform2fv(this.u.uSpine, resampleSpine());
     const base = opts.base ?? 'hero/';
-    const files = ['print.jpg', 'plate.jpg', 'map.png', 'aux.png'];
+    const files = ['print.jpg', 'plate.jpg', 'map.png', 'aux-map.png'];
     Promise.all(files.map((f) => load(base + f))).then((imgs) => {
       imgs.forEach((im, i) => {
         const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
