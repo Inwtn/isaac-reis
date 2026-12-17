@@ -18,6 +18,20 @@ import { TopBar } from './ui/TopBar';
 import { Loader } from './ui/Loader';
 import { Index } from './ui/Index';
 import { DragonHero, HeroCaption } from './hero/DragonHero';
+import { DevTools } from './dev/DevTools';
+import { tune, flag } from '@/lib/tune';
+import { useFrame } from '@react-three/fiber';
+import dynamicImport from 'next/dynamic';
+const Perf = dynamicImport(() => import('r3f-perf').then((m) => m.Perf), { ssr: false });
+
+/* post settings follow the tune store (leva can change them live) */
+function PostTune({ vig, noise }: { vig: { current: unknown }; noise: { current: unknown } }) {
+  useFrame(() => {
+    const v = vig.current as { darkness?: number } | null; if (v && v.darkness !== tune.vignette) v.darkness = tune.vignette;
+    const n = noise.current as { blendMode?: { opacity: { value: number } } } | null; if (n?.blendMode) n.blendMode.opacity.value = tune.grain;
+  });
+  return null;
+}
 import { Calligraphy } from './ui/Calligraphy';
 import { Cursor } from './ui/Cursor';
 
@@ -36,6 +50,9 @@ export default function Film() {
   const inkRef = useRef<Ink | null>(null);
   const snapping = useRef(false);
   const kind = useRef(0);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const vigRef = useRef<any>(null), noiseRef = useRef<any>(null);
+  const perf = typeof window !== 'undefined' && flag('perf');
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -89,7 +106,7 @@ export default function Film() {
       }
       film.vel += ((lenis.velocity || 0) / 80 - film.vel) * (1 - Math.exp(-dt * 5)); film.vel = Math.max(-1, Math.min(1, film.vel));
       settle();
-      const ink = inkRef.current; if (ink) { ink.nameOn = false; ink.frame(now); }
+      const ink = inkRef.current; if (ink) { ink.nameOn = false; ink.dis = tune.smoke; ink.frame(now); }
     };
     void loopBase;
     gsap.ticker.add(follow);
@@ -148,10 +165,12 @@ export default function Film() {
     <div className="stage" aria-hidden="true">
       <Canvas dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }} camera={{ fov: 44, near: 0.5, far: 2400, position: [0, 4, 0] }} flat>
         <World />
+        <PostTune vig={vigRef} noise={noiseRef} />
+        {perf && <Perf position="top-left" minimal style={{ top: "10vh", left: 8 }} />}
         <EffectComposer multisampling={0}>
           <OldFilm />
-          <Vignette eskil={false} offset={0.22} darkness={0.5} />
-          <Noise premultiply={false} blendFunction={BlendFunction.MULTIPLY} opacity={0.2} />
+          <Vignette ref={vigRef} eskil={false} offset={0.22} darkness={0.5} />
+          <Noise ref={noiseRef} premultiply={false} blendFunction={BlendFunction.MULTIPLY} opacity={0.2} />
         </EffectComposer>
       </Canvas>
       <DragonHero cover={heroCover} reveal={heroReveal} />
@@ -166,5 +185,6 @@ export default function Film() {
     <Hud go={go} />
     <Loader onEnter={enter} />
     <Cursor />
+    <DevTools />
   </>;
 }

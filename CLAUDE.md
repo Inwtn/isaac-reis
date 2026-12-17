@@ -38,5 +38,10 @@ Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; 
 - Possible: torii, lanterns and ema rack drawn as paintings too (offered, not requested yet).
 - If analytics are wanted again, port them from `legacy-portfolio`.
 
+## Dev tools (only loaded when the URL asks for them)
+- `?tune` — leva panel (`components/dev/Tuner.tsx`) over `lib/tune.ts`: camera height/sway/look pull/lag/FOV/roll, fog, film grain, vignette, cursor smoke. "Copy values" puts JSON on the clipboard; paste the new defaults into `lib/tune.ts`.
+- `?studio` — Theatre.js studio (`components/dev/theatre.ts`). Sheet "Camera", object "Offsets" (offX/offY/offZ/fovAdd/dutch). The timeline IS the film: position 0..10 s = one lap of the camera (u 0..1). Keyframe there, export the project state and save it as `lib/theatre-state.json`; when that file is non-empty the keyframes play in production too (studio UI still only with `?studio`). `@theatre/r3f` is not used: it needs fiber 8.
+- `?perf` — r3f-perf meter.
+
 ## Testing
 Render screenshots with Playwright (Chromium + SwiftShader: `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`) against `out/` served locally; click to enter, then drive `window.__go(i)` (jump to shot i) or `window.__at(f)` (scroll fraction); `window.__nosnap = true` disables snapping.

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { film } from '@/lib/store';
+import { tune, timeline } from '@/lib/tune';
 import { at, tangent, right, spot } from '@/lib/path';
 import { shots, shotMid, projects, stack } from '@/lib/content';
 import { rangeMaterial, groundMaterial, outlineMaterial, NOISE, PAPER } from './materials';
@@ -30,20 +31,24 @@ function Rig() {
   const { camera, size } = useThree();
   const p = useMemo(v, []), ah = useMemo(v, []), lk = useMemo(v, []), sm = useMemo(v, []);
   const roll = useRef(0);
+  const rgt = useMemo(v, []);
   useFrame((_, dt) => {
     const cam = camera as THREE.PerspectiveCamera, u = film.u;
+    timeline.onU?.(u);
     at(u, p); at(u + 0.014, ah);
     let best = 0, w = 0;
     shots.forEach((s, i) => { const m = shotMid(i), half = (s.b - s.a) / 2; const d = Math.abs(((u - m + 1.5) % 1) - 0.5) / half; const k = Math.max(0, 1 - d * d); if (k > w) { w = k; best = i; } });
     // only turn toward a subject that is still ahead; as the camera reaches and passes it (the gate), let go smoothly
     const tg = tangent(u), toS = subjects[best].clone().sub(p); const dist = toS.length(); toS.normalize();
     const ahead = Math.max(0, Math.min(1, (toS.dot(tg) - 0.25) / 0.45)) * Math.min(1, dist / 18);
-    lk.copy(ah).lerp(subjects[best], w * 0.62 * ahead);
-    sm.lerp(lk, 1 - Math.exp(-dt * 3.2));
-    cam.position.set(p.x + film.mx * 2.2, p.y + 1.2 - film.my * 1.2, p.z);
+    lk.copy(ah).lerp(subjects[best], w * tune.lookPull * ahead);
+    sm.lerp(lk, 1 - Math.exp(-dt * tune.lookLag));
+    right(u, rgt);
+    cam.position.set(p.x + film.mx * tune.camSway + rgt.x * tune.offX, p.y + tune.camHeight + tune.offY - film.my * 1.2, p.z + rgt.z * tune.offX);
+    cam.position.addScaledVector(tangent(u), tune.offZ);
     cam.lookAt(sm);
-    roll.current += (-film.vel * 0.06 - roll.current) * (1 - Math.exp(-dt * 4)); cam.rotateZ(roll.current);
-    const fov = size.width < 820 ? 62 : 44; if (Math.abs(cam.fov - fov) > 0.1) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    roll.current += (-film.vel * tune.roll - roll.current) * (1 - Math.exp(-dt * 4)); cam.rotateZ(roll.current + tune.dutch);
+    const fov = (size.width < 820 ? tune.fovPhone : tune.fovDesk) + tune.fovAdd; if (Math.abs(cam.fov - fov) > 0.1) { cam.fov = fov; cam.updateProjectionMatrix(); }
   });
   useEffect(() => { sm.copy(subjects[0]); }, [sm]);
   return null;
@@ -76,7 +81,7 @@ function Sky() {
   });
   return <>
     <mesh ref={domeRef} material={dome} renderOrder={-10}><sphereGeometry args={[1500, 32, 16]} /></mesh>
-    <mesh ref={sun} renderOrder={-7}><planeGeometry args={[150, 150]} /><meshBasicMaterial map={sunTex} transparent depthWrite={false} depthTest={false} fog={false} toneMapped={false} /></mesh>
+    <mesh ref={sun} renderOrder={-7}><planeGeometry args={[150, 150]} /><meshBasicMaterial map={sunTex} transparent depthWrite={false} fog={false} toneMapped={false} /></mesh>
     {clouds.map((c, i) => <mesh key={i} ref={(e) => { if (e) cref.current[i] = e; }} material={c.m} position={c.pos} scale={[c.s, c.s * 0.34, 1]} renderOrder={-8}><planeGeometry args={[1, 1]} /></mesh>)}
   </>;
 }
@@ -111,6 +116,12 @@ function Mountains() {
     {items.map((it, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} geometry={geo} material={it.m} position={it.pos} scale={it.sc} renderOrder={-2} />)}
     {mists.map((p, i) => <mesh key={'m' + i} ref={(e) => { if (e) mrefs.current[i] = e; }} material={mist} position={p} scale={[160, 24, 1]} renderOrder={-1}><planeGeometry args={[1, 1]} /></mesh>)}
   </group>;
+}
+
+function Atmosphere() {
+  const { scene } = useThree(); const c = useMemo(() => new THREE.Color(), []);
+  useFrame(() => { const f = scene.fog as THREE.Fog | null; if (!f) return; f.near = tune.fogNear; f.far = tune.fogFar; f.color.copy(c.set(tune.fogColor)); });
+  return null;
 }
 
 function Ground() {
@@ -377,6 +388,7 @@ export function World() {
     <directionalLight position={[-60, 90, 40]} intensity={1.6} color="#fff1dc" />
     <hemisphereLight args={['#f6efe2', '#4a4a5a', 0.6]} />
     <Rig />
+    <Atmosphere />
     <Sky />
     <Ground />
     <Mountains />

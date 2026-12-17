@@ -3,6 +3,7 @@ import { forwardRef, useMemo } from 'react';
 import { Effect } from 'postprocessing';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { tune } from '@/lib/tune';
 
 // An old print: warm silver tone, gate weave, flicker, dust, hairline scratches, uneven exposure at the edges.
 const frag = /* glsl */ `
@@ -38,6 +39,6 @@ class OldFilmImpl extends Effect {
 }
 export const OldFilm = forwardRef<OldFilmImpl, { amount?: number }>(function OldFilm({ amount = 1 }, ref) {
   const effect = useMemo(() => new OldFilmImpl(), []);
-  useFrame(({ clock }) => { effect.uniforms.get('uTime')!.value = clock.elapsedTime; effect.uniforms.get('uAmt')!.value = amount; });
+  useFrame(({ clock }) => { effect.uniforms.get('uTime')!.value = clock.elapsedTime; effect.uniforms.get('uAmt')!.value = amount * tune.film; });
   return <primitive ref={ref} object={effect} dispose={null} />;
 });
