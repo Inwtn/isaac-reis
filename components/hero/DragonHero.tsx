@@ -4,11 +4,12 @@ import { film, useUI, getUI } from '@/lib/store';
 import { DragonPrint } from '@/lib/dragonPrint';
 
 /* The opening plate: the dragon print, alive. It sits under the ink overlay (the mouse smoke still drifts
-   over it). When the reader starts to scroll the dragon wakes, tears itself off the paper and rushes at the
-   camera; sumi floods in behind it, the film's ink cut takes over and the brush prelude begins.
+   over it). A beat after the film opens (or as soon as the reader scrolls) the dragon wakes, tears itself off
+   the paper and flies up and away past the sun; its silhouette fills with ink, then sumi floods the print, the film's ink cut takes over and the brush prelude begins.
    Rendering stops while the loader is up, while the tab is hidden and once the print has washed away. */
 export const HERO = 0.4; // share of the prelude scroll that belongs to the print
-const LEAVE = 0.72;      // take-off progress where the ink floods the frame and cuts to the film
+export const TAKEOFF_END = 0.78; // take-off progress where the ink floods the frame and cuts to the film
+const LEAVE = TAKEOFF_END;
 const progOf = (w: number) => Math.min(1, Math.max(0, w / HERO));
 const fadeOf = progOf;
 

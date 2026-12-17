@@ -39,11 +39,14 @@ void main(){
   vec2 s = vec2(vS.x, 1. - vS.y) * uView;          // screen px, y down
   vec2 q = (s - uOff) / uScale;                    // image px
   float T = uTime;
-  // the take-off, driven by the scroll (uP 0..1): it wakes, uncoils and comes at the viewer
-  float wake = smoothstep(0., .22, uP), fl = smoothstep(.12, .82, uP), fe = fl * fl;
-  float sc = 1. + 7.5 * fe;
-  vec2 C = vec2(960., 300.), Tr = vec2(-150., 230.) * fl + vec2(0., -30.) * wake * (1. - fl);
-  float rot = -.22 * fe;
+  // the take-off, driven by the scroll (uP 0..1): it wakes, crouches, then flies up and away past the sun
+  float wake = smoothstep(0., .22, uP), fl = smoothstep(.1, .62, uP), fe = fl * fl;
+  float flood = smoothstep(.5, .84, uP);           // the ink only comes once the sky is empty
+  float crouch = smoothstep(.02, .3, uP) * (1. - smoothstep(.18, .42, uP));
+  float sc = 1. + .5 * fl;
+  vec2 C = vec2(960., 300.);
+  vec2 Tr = vec2(-40., 45.) * crouch + vec2(0., -40.) * wake + vec2(1750., -1500.) * fe;
+  float rot = .3 * fe;
   mat2 R = mat2(cos(rot), sin(rot), -sin(rot), cos(rot));
   vec2 qz = R * (q - C - Tr) / sc + C;            // the dragon's own coordinates under this pixel
 
@@ -52,7 +55,7 @@ void main(){
   vec4 mz = texture(uMap, qz / IMG), xz = texture(uAux, qz / IMG);
 
   // ---- dragon: a travelling wave along the spine, pushed across the body
-  float t = xz.b, live = 1. + 2.6 * wake;
+  float t = xz.b, live = 1. + 1.5 * wake;
   float amp = 7. * live * smoothstep(.04, .3, t) * (.55 + .7 * t);
   vec2 d = spineNormal(t) * amp * sin(TAU * t * 1.35 - W * T * 2. - uP * 9.);
   d += vec2(.4, 1.5) * sin(W * T * 2. + t * 2.5);                        // breath
@@ -75,25 +78,28 @@ void main(){
   // where the dragon tore itself off the paper, sumi ink bleeds in, then floods the print
   float hole = textureLod(uMap, q / IMG, 3.).r;
   float field = hole * .62 + fbm(q * .005 + vec2(T * .02, 0.)) * .5;
-  float th = 1.2 - 1.55 * fl;
-  float cov = smoothstep(th, th + .14, field) * step(.001, fl);
+  float th = 1.2 - 1.55 * flood;
+  float cov = smoothstep(th, th + .14, field) * step(.001, flood);
+  // as it leaves, its silhouette on the paper fills with ink right behind it (the painted-out plate never shows)
+  float th2 = 1.15 - .8 * smoothstep(.16, .5, fl);
+  cov = max(cov, smoothstep(th2, th2 + .1, hole + (fbm(q * .011 + 3.) - .5) * .28) * step(.001, fl));
   vec3 sumi = vec3(.085, .078, .072) + .05 * fbm(q * .02);
   bg = mix(bg, sumi, cov);
-  bg *= 1. - .35 * (smoothstep(th - .05, th + .02, field) - smoothstep(th + .02, th + .1, field)) * step(.001, fl);
+  bg *= 1. - .35 * (smoothstep(th - .05, th + .02, field) - smoothstep(th + .02, th + .1, field)) * step(.001, flood);
 
-  // the dragon, with a little radial blur while it rushes in
+  // the dragon, smeared a little along its flight while it is fast
   vec3 dr = vec3(0.); float a = 0.;
   float blur = fl * (1. - fl) * 4.;
+  vec2 trail = R * normalize(vec2(1.75, -1.5)) * 2.2 * blur / sc;
   for (int k = 0; k < 5; k++) {
-    float f = 1. - float(k) * .018 * blur;
-    vec2 qk = (qd - C) * f + C;
+    vec2 qk = qd + trail * float(k);
     float ins = step(0., qk.x) * step(0., qk.y) * step(qk.x, IMG.x) * step(qk.y, IMG.y);
     dr += texture(uSrc, qk / IMG).rgb; a += texture(uMap, qk / IMG).r * ins;
   }
   dr /= 5.; a /= 5.;
   // once it lifts off, it leaves its paper behind: only the inked body travels
   float inked = smoothstep(.07, .2, length(dr - vec3(.92, .84, .71)));
-  a *= mix(1., inked, smoothstep(.02, .2, fl));
+  a *= mix(1., inked, smoothstep(.2, .45, fl));
   vec3 col = mix(bg, dr, a);
 
   // eyes: amber warmth, brighter as it wakes

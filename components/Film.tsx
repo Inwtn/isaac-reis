@@ -17,7 +17,7 @@ import { Captions } from './ui/Captions';
 import { TopBar } from './ui/TopBar';
 import { Loader } from './ui/Loader';
 import { Index } from './ui/Index';
-import { DragonHero, HeroCaption } from './hero/DragonHero';
+import { DragonHero, HeroCaption, HERO, TAKEOFF_END } from './hero/DragonHero';
 import { DevTools } from './dev/DevTools';
 import { tune, flag } from '@/lib/tune';
 import { useFrame } from '@react-three/fiber';
@@ -157,7 +157,14 @@ export default function Film() {
     const ink = inkRef.current;
     setTimeout(placeName, 120);
     if (ink?.ok) { ink.churn(1500); setTimeout(() => ink.open(), 1500); }
-    setTimeout(() => lenisRef.current?.start(), ink?.ok ? 1700 : 200);
+    const open = ink?.ok ? 1700 : 200;
+    setTimeout(() => lenisRef.current?.start(), open);
+    // the dragon takes off on its own: a held beat on the print, then the film rolls through the take-off
+    // (unless the reader already scrolled, or asked for reduced motion)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => {
+      const l = lenisRef.current; if (!l || !l.limit || l.animatedScroll > l.limit * 0.004 || getUI().shot !== 0) return;
+      l.scrollTo(PRE * HERO * (TAKEOFF_END + 0.03) * l.limit, { duration: 4.4, force: true, easing: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2) });
+    }, open + 2600);
   }, [placeName]);
   useEffect(() => { const t = setTimeout(placeName, 200); return () => clearTimeout(t); });
 
