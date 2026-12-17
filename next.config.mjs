@@ -5,5 +5,11 @@ const nextConfig = {
   assetPrefix: process.env.STATIC === '1' ? '.' : undefined,
   images: { unoptimized: true },
   reactStrictMode: false,
+  turbopack: {
+    rules: {
+      // see scripts/strip-sourcemap-loader.cjs
+      '*.woff.mjs': { condition: { path: /r3f-perf/ }, loaders: ['./scripts/strip-sourcemap-loader.cjs'], as: '*.mjs' },
+    },
+  },
 };
 export default nextConfig;
