@@ -12,6 +12,8 @@ export const tune = {
   fogNear: 110, fogFar: 600, fogColor: '#eadcc3',
   // print / post
   film: 1, vignette: 0.5, grain: 0.2,
+  // woodblock print over the whole world (components/world/Woodblock.tsx): strength, keyblock line width, line darkness
+  print: 1, printLine: 1, printInk: 0.85,
   // ink smoke left by the cursor (lower = lingers longer)
   smoke: 0.44,
 };

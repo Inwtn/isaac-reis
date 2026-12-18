@@ -28,7 +28,7 @@ Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; 
 - Everything should look painted/printed. 3D props were rejected as ugly: trees, dragon, masks were all replaced by painted canvas billboards (`lib/paintedTrees.ts`, `lib/paintedScene.ts`: sakura, bonsai, plum, maple, bamboo, susuki, hall, pagoda, cranes). Keep new props in that language.
 - Palette: cream paper, sumi ink, vermilion/cinnabar, indigo, sage/ochre field, red plum. References: ukiyo-e landscapes, red sun, Fuji, torii in water, pagodas, cranes, red plum branches, falling red petals.
 - Rejected: oni masks, the ensō circle, gold cloud cartouches, 3D trees, 3D dragon, too-strong smoke, the font picker.
-- Fonts (`public/fonts.css`, jsDelivr @fontsource): titles Shippori Mincho B1 800 (`--mincho`/`--title`), body Zen Old Mincho (`--sans`, family `Body`), small labels Zen Kaku Gothic Antique (`--mono`, family `Label`), brush Yuji Syuku (`--brush`).
+- Fonts (`public/fonts.css`, jsDelivr @fontsource): section titles and body text IM Fell English (family `Fell`, `--title` and first in `--sans`; Japanese falls back to Shippori Mincho B1 / Zen Old Mincho `Body`), the hero name and some UI Shippori Mincho B1 (`--mincho`), small labels Zen Kaku Gothic Antique (`--mono`, family `Label`), brush Yuji Syuku (`--brush`).
 - Custom cursor (vermilion dot + ring), no system arrow. Mouse ink smoke stays.
 - Never embed other artists' copyrighted images (his dragon reference images were other people's art).
 

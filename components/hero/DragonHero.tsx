@@ -66,6 +66,6 @@ export function HeroCaption() {
   }, []);
   return <div ref={cap} className={'hero-cap' + (ready ? ' on' : '')}>
     <p className="hero-who">Isaac Almeida</p>
-    <p className="hero-line">{lang === 'pt' ? 'Um filme em quinze planos. Role para começar.' : 'A film in fifteen shots. Scroll to begin.'}</p>
+    <p className="hero-line">{lang === 'pt' ? 'Role para começar.' : 'Scroll to begin.'}</p>
   </div>;
 }

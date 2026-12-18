@@ -1,13 +1,13 @@
 :root{
   --paper:#ece7dd; --paper2:#e3dccf; --ink:#141210; --ink2:#38332d; --gray:#7d766c; --seal:#a8322a;
-  --mincho:'Mincho','Shippori Mincho B1',serif; --brush:'Brush','Mincho',serif; --sans:'Body','Mincho',serif; --mono:'Label','Body',system-ui,sans-serif;
+  --mincho:'Mincho','Shippori Mincho B1',serif; --brush:'Brush','Mincho',serif; --sans:'Fell','Body','Mincho',serif; --mono:'Label','Body',system-ui,sans-serif;
   --bar:8.5vh; --ease:cubic-bezier(.2,.7,.2,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:var(--ink)}
 html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-stopped{overflow:hidden}
 body{color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
-a{color:inherit}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 :focus-visible{outline:2px solid var(--seal);outline-offset:4px}
 ::selection{background:var(--ink);color:var(--paper)}
 
@@ -85,7 +85,7 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0;curso
 h1,h2,h3{font-family:var(--mincho);font-weight:800;letter-spacing:-.02em;line-height:1.04;color:var(--ink);text-wrap:balance}
 h1{font-size:clamp(64px,9.6vw,178px);line-height:.92;letter-spacing:-.045em}
 h2{font-size:clamp(36px,4.1vw,72px)}
-h3{font-size:clamp(50px,5.8vw,108px);line-height:.95;letter-spacing:-.03em}
+h3{font-size:clamp(54px,6.2vw,116px);line-height:.95;letter-spacing:-.012em}
 .lede{font:400 clamp(18px,1.45vw,24px)/1.5 var(--sans);color:var(--ink);margin-top:20px;max-width:30em}
 .cap p{font-size:clamp(15px,1.06vw,17.5px);line-height:1.7;color:var(--ink2);margin-top:14px;max-width:34em}
 .cue{display:flex;align-items:center;gap:14px;margin-top:5vh;font:400 11px var(--mono);letter-spacing:.06em;color:var(--ink2)}
@@ -130,8 +130,7 @@ h3{font-size:clamp(50px,5.8vw,108px);line-height:.95;letter-spacing:-.03em}
 @media (prefers-reduced-motion:reduce){.cue i,.hud .rec i{animation:none}}
 
 /* ===== v2: click to enter, brush prelude, living-ink name, index, old film, sound ===== */
-.loader{cursor:default}
-.loader.ready{cursor:pointer}
+
 .enter{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:26px;color:var(--paper)}
 .enter svg{width:64px;height:64px;fill:none;stroke:var(--paper);stroke-width:5;stroke-linecap:round;stroke-dasharray:240;stroke-dashoffset:240;animation:enso 2.4s var(--ease) infinite}
 @keyframes enso{0%{stroke-dashoffset:240;opacity:0}20%{opacity:1}60%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
@@ -182,19 +181,17 @@ h1.name .line+.line{padding-left:.55em}
 .brush3d canvas{pointer-events:none}
 .hanko{position:fixed;z-index:5;display:grid;place-items:center;background:#b3342a;color:var(--paper);font-family:var(--brush);border-radius:3px;pointer-events:none;opacity:0;transform:scale(1.8) rotate(-8deg);transition:opacity .2s,transform .2s;box-shadow:inset 0 0 0 2px #b3342a,inset 0 0 0 4px rgba(236,231,221,.5)}
 .hanko.stamped{opacity:.94;transform:scale(1) rotate(-3deg);transition:opacity .12s,transform .35s cubic-bezier(.3,1.7,.4,1)}
-/* custom cursor */
-html.nocursor,html.nocursor *{cursor:none!important}
-.cur-dot,.cur-ring{position:fixed;left:0;top:0;z-index:100;pointer-events:none;will-change:transform}
-.cur-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50% 50% 50% 0;background:#c3392b;transform-origin:center;box-shadow:0 0 0 1px rgba(236,231,221,.6)}
-.cur-ring i{position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(20,18,16,.55);transition:transform .35s cubic-bezier(.2,.7,.2,1),background .3s,border-color .3s;mix-blend-mode:multiply}
-.cur-ring.hot i{transform:scale(1.7);background:rgba(195,57,43,.12);border-color:#c3392b}
-.cur-ring.down i{transform:scale(.7)}
-.loader~.cur-ring i,.shots~.cur-ring i{border-color:rgba(236,231,221,.6)}
+/* cursor: drawn by the system (no lag), a soft smoky drop of sumi; it swells over links. On the dark loader and menu it turns to paper. */
+:root{--cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23141210' stop-opacity='0.9'/%3E%3Cstop offset='.3' stop-color='%23141210' stop-opacity='0.675'/%3E%3Cstop offset='.62' stop-color='%23141210' stop-opacity='0.25200000000000006'/%3E%3Cstop offset='1' stop-color='%23141210' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='10' fill='url(%23g)'/%3E%3C/svg%3E") 16 16,auto;--cur-hot:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23141210' stop-opacity='0.75'/%3E%3Cstop offset='.3' stop-color='%23141210' stop-opacity='0.5625'/%3E%3Cstop offset='.62' stop-color='%23141210' stop-opacity='0.21000000000000002'/%3E%3Cstop offset='1' stop-color='%23141210' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='15' fill='url(%23g)'/%3E%3C/svg%3E") 16 16,pointer;--cur-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23ece7dd' stop-opacity='0.9'/%3E%3Cstop offset='.3' stop-color='%23ece7dd' stop-opacity='0.675'/%3E%3Cstop offset='.62' stop-color='%23ece7dd' stop-opacity='0.25200000000000006'/%3E%3Cstop offset='1' stop-color='%23ece7dd' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='10' fill='url(%23g)'/%3E%3C/svg%3E") 16 16,auto;--cur-dark-hot:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23ece7dd' stop-opacity='0.75'/%3E%3Cstop offset='.3' stop-color='%23ece7dd' stop-opacity='0.5625'/%3E%3Cstop offset='.62' stop-color='%23ece7dd' stop-opacity='0.21000000000000002'/%3E%3Cstop offset='1' stop-color='%23ece7dd' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='15' fill='url(%23g)'/%3E%3C/svg%3E") 16 16,pointer}
+html,body{cursor:var(--cur)}
+a,button,[role=button],a *,button *{cursor:var(--cur-hot)}
+.loader,.shots{cursor:var(--cur-dark)}
+.loader.ready,.shots a,.shots button,.shots a *,.shots button *{cursor:var(--cur-dark-hot)}
 
 body,.hud,.kick,.meta,.chips span,.index .n,.tc{font-variant-numeric:tabular-nums}
 .kick,.meta,.hud .slate,.hud .tc,.hud .rec,.stack,.fin,.cue,.time span,.notes b,.cols h4,.loader p,.loader .pc,.lang button,.enter small{letter-spacing:.08em}
 /* titles: Shippori Mincho B1 800. body: Zen Old Mincho. small labels: Zen Kaku Gothic Antique */
-:root{--title:'Mincho',serif;--title-w:800}
+:root{--title:'Fell','Mincho',serif;--title-w:400}
 h2,h3,.steps strong,.time strong,.mail{font-family:var(--title)!important;font-weight:var(--title-w)!important}
 
 
@@ -208,3 +205,51 @@ img.hero-print{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;ob
 .hero-line{font-family:var(--sans);font-size:13.5px;letter-spacing:.02em;line-height:1.5;margin:0;color:#3d352e}
 html.hero-on .captions,html.hero-on .calli,html.hero-on .hanko,html.hero-on .index{opacity:0!important;transition:opacity .5s}
 @media (max-width:820px){.hero-cap{left:6vw;bottom:calc(var(--bar) + 3vh)}}
+
+/* writing on the screen with the mouse held down (components/ui/InkHand.tsx) */
+.inkhand{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;mix-blend-mode:multiply;opacity:.9}
+html.inking,html.inking *{user-select:none!important;-webkit-user-select:none!important}
+
+/* ---------- project plates: printed-book typography ---------- */
+/* meta: a kanji numeral in brush, the number in spaced small figures, the kind set like a colophon */
+.meta{align-items:flex-end;border-top:0;padding-top:0;margin-bottom:14px;position:relative;padding-bottom:10px}
+.meta::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;
+  background:linear-gradient(90deg,var(--seal) 0 64px,transparent 64px 72px,rgba(20,18,16,.75) 72px)}
+.meta .no{display:flex;align-items:baseline;gap:10px;font:500 11px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--ink2)}
+.meta .no b{font:400 34px/1 var(--brush);letter-spacing:0;color:var(--seal);margin-right:4px;transform:translateY(4px)}
+.meta .no i{font-style:normal;color:var(--seal);margin:0 -4px}
+.meta .no em{font:italic 400 16px var(--sans);letter-spacing:.02em;text-transform:none;color:var(--ink2);margin-left:6px;padding-left:12px;border-left:1px solid rgba(20,18,16,.3)}
+.meta .kind{font:500 10.5px var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--ink2);padding-bottom:3px}
+
+/* the title: heavy mincho with the project's kanji brushed large behind it, like a seal-script watermark */
+.ptitle{position:relative;isolation:isolate}
+.ptitle .wm{position:absolute;right:-.06em;top:50%;transform:translateY(-52%) rotate(-4deg);z-index:-1;pointer-events:none;
+  font:400 clamp(120px,13vw,240px)/1 var(--brush);color:var(--seal);opacity:.13;mix-blend-mode:multiply}
+.ptitle h3{letter-spacing:-.012em;line-height:.95;padding-top:6px;font-size:clamp(64px,7.2vw,132px);-webkit-text-stroke:.018em var(--ink)}
+.ptitle h3 .w:first-child>span::first-letter{color:var(--ink)}
+
+/* section labels: a small brushed Japanese word, then the label in spaced capitals */
+.cols h4{display:flex;align-items:baseline;gap:10px;font:500 10.5px var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--ink2);margin-bottom:10px}
+.cols h4 span{font:400 17px/1 var(--brush);letter-spacing:.02em;text-transform:none;color:var(--seal)}
+.cols h4:not(:first-child){margin-top:22px}
+.cols .role{font:400 clamp(16px,1.15vw,19px)/1.55 var(--sans);font-feature-settings:'palt'}
+
+/* stack chips: little paper slips with a vermilion edge, set in the book face */
+.chips{gap:8px}
+.chips span{font:400 13.5px/1 var(--sans);letter-spacing:.01em;color:var(--ink);border:0;padding:7px 11px 7px 12px;
+  background:rgba(236,231,221,.72);box-shadow:inset 2px 0 0 var(--seal),0 1px 0 rgba(20,18,16,.18)}
+
+/* links: mincho, a brushed underline that redraws on hover, a sliding arrow */
+.links{gap:30px;margin-top:26px}
+.links a{position:relative;font:400 clamp(18px,1.3vw,21px)/1 var(--title);letter-spacing:.01em;border:0;padding-bottom:8px;display:inline-flex;align-items:baseline;gap:8px}
+.links a::after{content:'';position:absolute;left:-2px;right:-4px;bottom:0;height:7px;transform-origin:0 50%;transition:transform .6s var(--ease);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.2C30 3.4 70 2.6 110 3.1S180 4.4 199 2.4L198 4.6C170 6.2 120 5.2 80 5.6S20 6.8 2 7z' fill='%23141210'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+.links a i{font-style:normal;font-family:var(--sans);font-weight:400;color:var(--seal);transition:transform .4s var(--ease)}
+.links a:hover{letter-spacing:.01em}
+.links a:hover::after{animation:redraw .7s var(--ease)}
+.links a:hover i{transform:translateX(5px)}
+@keyframes redraw{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+.notes b{font:400 16px var(--brush);color:var(--seal);letter-spacing:0}
+@media (max-width:820px){.ptitle .wm{font-size:150px;opacity:.1}.meta .no b{font-size:28px}}
+/* the Fell types are cut light: a hair of extra ink, like a heavy impression on soft paper */
+h2,h3,.steps strong,.time strong{-webkit-text-stroke:.014em currentColor}

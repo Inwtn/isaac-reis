@@ -33,7 +33,7 @@ function PostTune({ vig, noise }: { vig: { current: unknown }; noise: { current:
   return null;
 }
 import { Calligraphy } from './ui/Calligraphy';
-import { Cursor } from './ui/Cursor';
+import { InkHand } from './ui/InkHand';
 
 export type Go = (i: number) => void;
 
@@ -63,11 +63,6 @@ export default function Film() {
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0);
 
-    // one ScrollTrigger per shot, laid out on the film part of the scroll
-    const triggers = shots.map((s, i) => ScrollTrigger.create({
-      trigger: track.current, start: () => (i === 0 ? 0 : toScroll(s.a)) * lenis.limit, end: () => toScroll(s.b) * lenis.limit,
-      onToggle: (st) => { if (st.isActive && getUI().shot !== i) setUI({ shot: i }); },
-    }));
     const reel = gsap.fromTo('.reel i', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { trigger: track.current, start: 0, end: () => lenis.limit, scrub: true } });
 
     // after the reader stops, settle on a composed frame: the next shot if they pushed past the middle, else this one
@@ -92,17 +87,34 @@ export default function Film() {
     };
 
     // the camera and the brush follow the scroll with a little lag, like a dolly on rails
-    let last = performance.now(), loopBase = 0;
+    let last = performance.now(), loopBase = 0, written = false, prevRaw = 0;
     const follow = () => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (lenis.limit > 0) {
-        const raw = lenis.animatedScroll / lenis.limit, lap = Math.floor(raw), f = raw - lap;
+        let raw = lenis.animatedScroll / lenis.limit;
+        // the prelude (hero print + brush) plays once. Coming round the loop from the last shot, the reader would
+        // land in it again, on an empty frame with a caption about a brush that has already written: skip it and
+        // carry on straight into the opening shot (the camera is in the same place, so the jump does not show)
+        if (written && raw > prevRaw && Math.floor(raw) > Math.floor(prevRaw) && raw - Math.floor(raw) < PRE) {
+          const skip = (Math.floor(raw) + PRE + 0.002 - raw) * lenis.limit;
+          lenis.scrollTo(lenis.targetScroll + skip, { immediate: true, force: true });
+          raw = lenis.animatedScroll / lenis.limit;
+        }
+        prevRaw = raw;
+        const lap = Math.floor(raw), f = raw - lap;
+        if (f >= PRE) written = true;
         const wantW = f < PRE ? f / PRE : 1, wantU = lap + (f < PRE ? 0 : (f - PRE) / (1 - PRE));
         film.write += (wantW - film.write) * (1 - Math.exp(-dt * 6));
         if (Math.abs(wantU - film.u) > 0.5) film.u = wantU; // crossed the seam of the loop
         film.target = wantU; film.u += (wantU - film.u) * (1 - Math.exp(-dt * 3));
         loopBase = lap;
         const writing = f < PRE * 0.985; if (writing !== getUI().writing) setUI({ writing });
+        // the caption follows the camera itself (not separate scroll triggers), so the two never disagree,
+        // also across the seam of the loop and while the prelude plays again after the last shot
+        const cu = film.u - Math.floor(film.u);
+        let shot = f < PRE ? 0 : shots.findIndex((s) => cu >= s.a && cu < s.b);
+        if (shot < 0) shot = shots.length - 1;
+        if (shot !== getUI().shot) setUI({ shot });
       }
       film.vel += ((lenis.velocity || 0) / 80 - film.vel) * (1 - Math.exp(-dt * 5)); film.vel = Math.max(-1, Math.min(1, film.vel));
       settle();
@@ -122,7 +134,7 @@ export default function Film() {
     lenis.stop();
     (window as unknown as { __at: (f: number) => void }).__at = (f: number) => lenis.scrollTo(f * lenis.limit, { immediate: true, force: true });
     return () => {
-      gsap.ticker.remove(tick); gsap.ticker.remove(follow); triggers.forEach((t) => t.kill()); reel.scrollTrigger?.kill(); lenis.destroy();
+      gsap.ticker.remove(tick); gsap.ticker.remove(follow); reel.scrollTrigger?.kill(); lenis.destroy();
       removeEventListener('pointermove', onMove); removeEventListener('pointerdown', onDown); removeEventListener('resize', onResize); removeEventListener('keydown', onKey);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,13 +190,13 @@ export default function Film() {
     </div>
     <div className="track" ref={track} style={{ height: `${shots.length * 120}vh` }} />
     <Calligraphy nameEl={nameEl} />
+    <InkHand />
     <TopBar go={go} />
     <Captions go={go} />
     <HeroCaption />
     <Index go={go} />
     <Hud go={go} />
     <Loader onEnter={enter} />
-    <Cursor />
     <DevTools />
   </>;
 }

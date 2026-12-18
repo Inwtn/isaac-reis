@@ -6,7 +6,10 @@ const rng = (seed: number) => { let s = seed >>> 0 || 1; return () => (s = (s * 
 export function washi(w: number, h: number, seed = 3, tone = '#ece6da') {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); const r = rng(seed);
   x.fillStyle = tone; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < (w * h) / 90; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '95,82,62' : '255,252,244'},${(0.03 + r() * 0.06).toFixed(3)})`; x.fillRect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5); }
+  // fibres: thousands of specks, batched into a few paths by colour and strength (one fill each, not one per speck)
+  const B = 6, specks: Path2D[] = Array.from({ length: B * 2 }, () => new Path2D());
+  for (let i = 0; i < (w * h) / 90; i++) { const dark = r() < 0.5, k = Math.min(B - 1, Math.floor(r() * B)); specks[(dark ? 0 : B) + k].rect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5); }
+  specks.forEach((p, j) => { x.fillStyle = `rgba(${j < B ? '95,82,62' : '255,252,244'},${(0.03 + (((j % B) + 0.5) / B) * 0.06).toFixed(3)})`; x.fill(p); });
   for (let i = 0; i < (w * h) / 2600; i++) { x.strokeStyle = `rgba(110,96,72,${(0.05 + r() * 0.1).toFixed(3)})`; x.lineWidth = 0.4 + r() * 0.7; x.beginPath(); let px = r() * w, py = r() * h; x.moveTo(px, py); for (let k = 0; k < 4; k++) { px += (r() - 0.5) * 40; py += (r() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
   return { c, x, r };
 }
@@ -60,8 +63,11 @@ export const PAL = { vermilion: '#c8372d', jade: '#2f8a76', indigo: '#2b3b7a', g
 // brocade with a small repeating pattern: seigaiha waves or kikkō hexagons
 function brocade(x, w, h, base, line, kind = 0) {
   x.fillStyle = base; x.fillRect(0, 0, w, h); x.strokeStyle = line; x.lineWidth = 1.2; x.globalAlpha = 0.55;
-  if (kind === 0) { const R = 14; for (let yy = -R; yy < h + R; yy += R * 0.5) for (let xx = ((yy / (R * 0.5)) % 2) * R; xx < w + R * 2; xx += R * 2) for (let k = 3; k > 0; k--) { x.beginPath(); x.arc(xx, yy, (R * k) / 3, Math.PI, 0); x.stroke(); } }
-  else { const R = 10, H2 = R * Math.sqrt(3); for (let yy = 0; yy < h + H2; yy += H2) for (let xx = 0; xx < w + R * 3; xx += R * 3) [[0, 0], [R * 1.5, H2 / 2]].forEach(([ox, oy]) => { x.beginPath(); for (let a = 0; a < 7; a++) { const t = (a / 6) * Math.PI * 2; x.lineTo(xx + ox + Math.cos(t) * R, yy + oy + Math.sin(t) * R); } x.stroke(); }); }
+  // the whole pattern is one path and one stroke (tens of thousands of separate strokes froze the page on load)
+  x.beginPath();
+  if (kind === 0) { const R = 14; for (let yy = -R; yy < h + R; yy += R * 0.5) for (let xx = ((yy / (R * 0.5)) % 2) * R; xx < w + R * 2; xx += R * 2) for (let k = 3; k > 0; k--) { const rr = (R * k) / 3; x.moveTo(xx - rr, yy); x.arc(xx, yy, rr, Math.PI, 0); } }
+  else { const R = 10, H2 = R * Math.sqrt(3); for (let yy = 0; yy < h + H2; yy += H2) for (let xx = 0; xx < w + R * 3; xx += R * 3) [[0, 0], [R * 1.5, H2 / 2]].forEach(([ox, oy]) => { for (let a = 0; a < 7; a++) { const t = (a / 6) * Math.PI * 2, px = xx + ox + Math.cos(t) * R, py = yy + oy + Math.sin(t) * R; if (a) x.lineTo(px, py); else x.moveTo(px, py); } }); }
+  x.stroke();
   x.globalAlpha = 1;
 }
 // a kakejiku in its full mount: brocade surround, gold ichimonji strips, the painting, two hanging futai
@@ -106,6 +112,24 @@ export function pineArt(seed: number) {
 }
 export function sunArt() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  const g = x.createRadialGradient(128, 128, 60, 128, 128, 128); g.addColorStop(0, 'rgba(206,64,46,1)'); g.addColorStop(0.72, 'rgba(206,64,46,1)'); g.addColorStop(0.78, 'rgba(206,64,46,.35)'); g.addColorStop(1, 'rgba(206,64,46,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 256, 256); return c;
+  // a printed sun: one flat disc of vermilion with the block's horizontal grain showing through
+  x.fillStyle = 'rgb(190,62,42)'; x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.fill();
+  x.save(); x.clip();
+  let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let y = 10; y < 246; y += 2 + r() * 3) {
+    x.strokeStyle = r() < 0.5 ? 'rgba(236,200,170,.22)' : 'rgba(120,30,20,.18)'; x.lineWidth = 0.6 + r() * 1.4;
+    x.beginPath(); let px = 0; x.moveTo(0, y); while (px < 256) { px += 6 + r() * 30; x.lineTo(px, y + (r() - 0.5) * 1.2); } x.stroke();
+  }
+  x.restore(); return c;
+}
+
+/* what a kakejiku shows until its real painting is ready (it is painted in idle time, see lib/idle):
+   the same mount in flat colours, silk and blank paper, so a scroll is never a black slab */
+export function scrollPlaceholder(tone = 0) {
+  const W = 76, H = 160, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d')!;
+  x.fillStyle = ['#2b3b7a', '#2f6e5f', '#6e2a2a'][tone % 3]; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#d9ccb0'; x.fillRect(0, 0, W, 17); x.fillRect(0, H - 15, W, 15);
+  x.fillStyle = '#c9a65a'; x.fillRect(9, 20, W - 18, 3);
+  x.fillStyle = '#ece6da'; x.fillRect(10, 23, W - 20, H - 52);
+  return c;
 }

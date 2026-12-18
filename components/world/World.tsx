@@ -7,8 +7,9 @@ import { tune, timeline } from '@/lib/tune';
 import { at, tangent, right, spot } from '@/lib/path';
 import { shots, shotMid, projects, stack } from '@/lib/content';
 import { rangeMaterial, groundMaterial, outlineMaterial, NOISE, PAPER } from './materials';
-import { mountedScroll, emaArt, sunArt, PAL } from '@/lib/textures';
+import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
 import { paintTree } from '@/lib/paintedTrees';
+import { paintLater } from '@/lib/idle';
 import { paintPagoda, paintHall, paintBamboo, paintSusuki, paintCrane, paintBloom } from '@/lib/paintedScene';
 
 const v = () => new THREE.Vector3();
@@ -61,15 +62,18 @@ function Sky() {
     vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: NOISE + `varying vec3 vP;void main(){float h=vP.y;vec3 top=vec3(.86,.83,.76),mid=vec3(.94,.89,.80),low=vec3(.97,.84,.68);
       vec3 c=mix(low,mid,smoothstep(-.02,.16,h));c=mix(c,top,smoothstep(.2,.7,h));c+=(fbm(vP.xz*6.+vP.y*3.)-.5)*.025;gl_FragColor=vec4(c,1.);}` }), []);
-  const sunTex = useMemo(() => new THREE.CanvasTexture(sunArt()), []);
+  const sunTex = useMemo(() => { const t = new THREE.CanvasTexture(sunArt()); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
   const sun = useRef<THREE.Mesh>(null!), domeRef = useRef<THREE.Mesh>(null!);
   const cloudMat = (seed: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uSeed: { value: seed }, uT: { value: 0 } },
     vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: NOISE + `uniform float uSeed,uT;varying vec2 vU;void main(){vec2 p=vU*vec2(4.,1.6)+vec2(uSeed*7.1+uT*.01,uSeed);
       float base=fbm(p)*.65+fbm(p*2.3+3.)*.35;vec2 q=(vU-.5)*vec2(1.,2.2);float fall=1.-smoothstep(.15,.5,length(q)+(fbm(p*1.5)-.5)*.25);
-      float dens=smoothstep(.22,.75,base*fall+fall*.35)*fall;if(dens<.01)discard;
-      float lit=smoothstep(.25,.85,vU.y+ (base-.5)*.4);vec3 shade=vec3(.74,.71,.72),light=vec3(1.,.985,.96),rim=vec3(1.,.82,.66);
-      vec3 c=mix(shade,light,lit);c=mix(c,rim,smoothstep(.55,.9,vU.y)*(1.-dens)*.8);gl_FragColor=vec4(c,dens*.92);}` });
+      // printed clouds: a flat cream shape cut with a hard edge, an ink outline and curling contour lines inside
+      float f=base*fall+fall*.35;if(f<.42)discard;
+      float outl=smoothstep(.47,.44,f);
+      float k=f*3.2;float curl=smoothstep(.06,.0,.5-abs(fract(k)-.5))*step(.56,f);
+      vec3 c=mix(vec3(.95,.93,.88),vec3(.88,.86,.81),smoothstep(.5,.9,1.-vU.y)*.6);
+      c=mix(c,vec3(.12,.14,.2),max(outl,curl*.75));gl_FragColor=vec4(c,1.);}` });
   const clouds = useMemo(() => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2 + i * 0.37;
     return { m: cloudMat(i * 1.37 + 0.5), pos: new THREE.Vector3(Math.cos(a) * (330 + (i % 3) * 70), 42 + (i % 5) * 14, Math.sin(a) * (330 + (i % 3) * 70)), s: 170 + (i % 4) * 50 }; }), []);
   const cref = useRef<THREE.Mesh[]>([]);
@@ -170,8 +174,8 @@ function Kakejiku({ pi }: { pi: number }) {
   const pr = projects[pi], i = idx(pr.id), m = shotMid(i), side = sideOf(i);
   const pos = spot(m, side * 10, 0.01, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
   const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []), gold = useMemo(() => toon(PAL.gold), []), red = useMemo(() => toon(PAL.vermilion), []);
-  const texture = useMemo(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, []);
-  useEffect(() => { const draw = () => { texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi); texture.needsUpdate = true; }; draw(); document.fonts.ready.then(draw); }, [pr, pi, texture]);
+  const texture = useMemo(() => { const t = new THREE.CanvasTexture(scrollPlaceholder(pi)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, []);
+  useEffect(() => { const draw = () => { texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi); texture.needsUpdate = true; }; paintLater(draw, true); }, [pr, pi, texture]);
   const paper = useMemo(() => new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }), [texture]);
   const g = useMemo(() => ({ post: new THREE.BoxGeometry(0.42, 14, 0.42), beam: new THREE.BoxGeometry(7.8, 0.4, 0.5), roof: sweptBeam(9.4, 0.45, 2.2, 0.55), roller: new THREE.CylinderGeometry(0.17, 0.17, 5.8, 16).rotateZ(Math.PI / 2), knob: new THREE.CylinderGeometry(0.26, 0.26, 0.5, 16).rotateZ(Math.PI / 2),
     sheet: (() => { const s = new THREE.PlaneGeometry(5.4, 11.4, 24, 1); const a = s.attributes.position; for (let k = 0; k < a.count; k++) a.setZ(k, Math.cos((a.getX(k) / 2.7) * Math.PI * 0.5) * 0.2); s.computeVertexNormals(); return s; })() }), []);
@@ -245,7 +249,7 @@ function Ema() {
   const pos = spot(m, side * 22, 0.024, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
   const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []);
   const mats = useMemo(() => stack.map(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, transparent: true, toneMapped: false }); }), []);
-  useEffect(() => { const draw = () => mats.forEach((mm, k) => { (mm.map as THREE.CanvasTexture).image = emaArt(stack[k], 50 + k); mm.map!.needsUpdate = true; }); draw(); document.fonts.ready.then(draw); }, [mats]);
+  useEffect(() => mats.forEach((mm, k) => paintLater(() => { (mm.map as THREE.CanvasTexture).image = emaArt(stack[k], 50 + k); mm.map!.needsUpdate = true; })), [mats]);
   const omamori = [PAL.jade, PAL.indigo, PAL.vermilion, PAL.sakura, PAL.gold];
   const refs = useRef<THREE.Object3D[]>([]);
   useFrame(({ clock }) => refs.current.forEach((r, k) => { if (r) r.rotation.z = Math.sin(clock.elapsedTime * 1.1 + k) * 0.05 + film.vel * 0.2; }));
@@ -299,13 +303,13 @@ function Air() {
       p.xz=uCam.xz+mod(p.xz-uCam.xz+80.,160.)-80.;p.x+=sin(uTime*.4+s*40.)*3.;p.y=mod(p.y-uTime*(.6+s*.9),40.)-6.;
       vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=uPR*(s>.62?2.6:1.)*(1.+s*3.)*(70./d);vA=smoothstep(120.,15.,d)*smoothstep(1.,6.,d)*(.35+s*.5);}`,
     fragmentShader: `varying float vA;varying float vS;void main(){vec2 q=gl_PointCoord-.5;
-      if(vS>.62){q=mat2(.8,-.6,.6,.8)*q;float r=length(q*vec2(1.,1.7));if(r>.42)discard;gl_FragColor=vec4(vS>.82?vec3(.93,.66,.72):vec3(.78,.2,.18),vA*smoothstep(.42,.25,r));return;}
+      if(vS>.62){q=mat2(.8,-.6,.6,.8)*q;float r=length(q*vec2(1.,1.7));if(r>.42)discard;gl_FragColor=vec4(vS>.82?vec3(.70,.16,.12):vec3(.80,.22,.16),min(1.,vA*1.6)*smoothstep(.42,.36,r));return;}
       float r=length(q);if(r>.5)discard;gl_FragColor=vec4(vec3(.1),vA*.8*smoothstep(.5,.2,r));}` }), []);
   // spirit flames drift near the lanterns and the gate
   const wisps = useMemo(() => [idx('journey'), idx('gate'), idx('process')].flatMap((si, k) => [0, 1].map((j) => ({ base: spot(shotMid(si) + 0.006 * j, (j ? -1 : 1) * (6 + k * 2), 0.01, 5 + j * 2), ph: k * 2 + j }))), []);
   const wm = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 vU;void main(){vec2 q=vU-vec2(.5,.38);q.y*=q.y>0.?.45:1.;float r=length(q);float a=smoothstep(.5,0.,r);gl_FragColor=vec4(vec3(.45,.85,.95)*a,a*.9);}` }), []);
+    fragmentShader: `varying vec2 vU;void main(){vec2 q=vU-vec2(.5,.38);q.y*=q.y>0.?.45:1.;float r=length(q);float a=smoothstep(.5,0.,r)*.3;gl_FragColor=vec4(vec3(.45,.85,.95)*a,a);}` }), []);
   const wref = useRef<THREE.Mesh[]>([]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime; pm.uniforms.uTime.value = t; pm.uniforms.uCam.value.copy(camera.position); pm.uniforms.uPR.value = gl.getPixelRatio();
@@ -342,24 +346,32 @@ function Countryside() {
     let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const rail = Array.from({ length: 480 }, (_, i) => at(i / 480));
     const clear = (p: THREE.Vector3, near: number) => rail.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > near) && subjects.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 14);
-    const out: { m: THREE.Material; pos: THREE.Vector3; w: number; h: number }[] = [];
+    // each variant is painted later, in idle time (see lib/idle): until then its panel is an empty, invisible canvas
+    type Variant = { m: THREE.MeshBasicMaterial; a: number; k: Kind; seed: number };
+    const variants: Variant[] = [];
+    const out: { v: Variant; pos: THREE.Vector3; sign: number; h: number }[] = [];
     PLAN.forEach((pl, pi) => {
-      const mats = Array.from({ length: pl.vars }, (_, j) => { const art = paintKind(pl.k, 11 + pi * 31 + j * 14);
-        const t = new THREE.CanvasTexture(art.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-        return { m: new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, depthWrite: false, fog: true, side: THREE.DoubleSide }), a: art.a }; });
+      const mats = Array.from({ length: pl.vars }, (_, j) => {
+        const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        const v: Variant = { m: new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, depthWrite: false, fog: true, side: THREE.DoubleSide }), a: 1, k: pl.k, seed: 11 + pi * 31 + j * 14 };
+        variants.push(v); return v; });
       let placed = 0, tries = 0;
       while (placed < pl.n && tries++ < pl.n * 40) {
         const u = r(), sd = (r() < 0.5 ? -1 : 1) * (pl.sd[0] + Math.pow(r(), 0.8) * (pl.sd[1] - pl.sd[0])), p = spot(u, sd, 0, 0);
         if (!clear(p, pl.near)) continue;
         const v0 = mats[placed % pl.vars], h = pl.h[0] + r() * (pl.h[1] - pl.h[0]);
-        out.push({ m: v0.m, pos: new THREE.Vector3(p.x, -1.6 + h / 2, p.z), w: h * v0.a * (r() < 0.5 ? -1 : 1), h }); placed++;
+        out.push({ v: v0, pos: new THREE.Vector3(p.x, -1.6 + h / 2, p.z), sign: r() < 0.5 ? -1 : 1, h }); placed++;
       }
     });
-    return out;
+    return { out, variants };
   }, []);
   const refs = useRef<THREE.Mesh[]>([]);
+  useEffect(() => data.variants.forEach((v) => paintLater(() => {
+    const art = paintKind(v.k, v.seed); const t = v.m.map!; t.image = art.c; t.needsUpdate = true; v.a = art.a;
+    data.out.forEach((o, i) => { if (o.v === v && refs.current[i]) refs.current[i].scale.x = o.h * v.a * o.sign; });
+  }, true)), [data]);
   useFrame(() => refs.current.forEach((m) => m && m.lookAt(camera.position.x, m.position.y, camera.position.z)));
-  return <group>{data.map((t, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} material={t.m} position={t.pos} scale={[t.w, t.h, 1]}><planeGeometry args={[1, 1]} /></mesh>)}</group>;
+  return <group>{data.out.map((t, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} material={t.v.m} position={t.pos} scale={[t.h * t.v.a * t.sign, t.h, 1]}><planeGeometry args={[1, 1]} /></mesh>)}</group>;
 }
 
 /* ---------- a skein of cranes crossing the sky, wings beating slowly ---------- */

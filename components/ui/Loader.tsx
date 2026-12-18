@@ -21,7 +21,7 @@ export function Loader({ onEnter }: { onEnter: () => void }) {
     <div className="card">
       <motion.span className="kana" initial={{ opacity: 0 }} animate={{ opacity: 0.7 }} transition={{ delay: 0.3, duration: 1.2 }}>{site.kana}</motion.span>
       <motion.h2 initial={{ opacity: 0, letterSpacing: '.5em' }} animate={{ opacity: 1, letterSpacing: '.22em' }} transition={{ duration: 2, ease: [0.2, 0.7, 0.2, 1] }}>ISAAC ALMEIDA</motion.h2>
-      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 0.6 }} transition={{ delay: 0.8 }}>{lang === 'pt' ? `um filme em ${shots.length} planos` : `a film in ${shots.length} shots`}</motion.p>
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 0.6 }} transition={{ delay: 0.8 }}>{lang === 'pt' ? `uma jornada em ${shots.length} lugares` : `a journey through ${shots.length} places`}</motion.p>
       <AnimatePresence mode="wait">
         {!loaded ? <motion.span key="pc" className="pc" exit={{ opacity: 0 }}>{String(pc).padStart(3, '0')}</motion.span>
           : <motion.button key="go" className="enter" onClick={enter} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>

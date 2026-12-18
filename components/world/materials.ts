@@ -17,11 +17,11 @@ export function rangeMaterial(seed: number, amp: number, freq: number, tone: num
       void main(){float x=vU.x*uF;float top=.34+uA*pow(ridge(x,uS),1.25);float y=vU.y;if(y>top)discard;float d=top-y;
        float wash=exp(-d*12.)*.8+exp(-d*3.5)*.18;float cun=fbm(vec2(x*1.2+uS,y*2.))*.6+fbm(vec2(x*4.,y*5.))*.4;wash*=.55+.8*cun;
        float edge=smoothstep(.012,0.,d)*.85;float dry=step(.76,n2(vec2(x*8.,y*180.)))*smoothstep(0.,.04,d)*smoothstep(.2,.05,d)*.5;
-       float a=clamp(max(wash,edge)-dry,0.,1.);a*=1.-smoothstep(.01,.22,d)*.94;
+       float a=clamp(max(wash,edge)-dry,0.,1.);a*=1.-smoothstep(.01,.34,d)*.78;
        a*=smoothstep(0.,.14,vU.x)*smoothstep(1.,.86,vU.x);
-       float dist=length(vW-uCam);float far=smoothstep(60.,700.,dist);a*=uT*(1.-far*.55)*smoothstep(14.,60.,dist);
+       float dist=length(vW-uCam);float far=smoothstep(60.,700.,dist);a*=min(1.,uT*1.35)*(1.-far*.4)*smoothstep(14.,60.,dist);
        a*=1.-fbm(vec2(vW.x*.02+uTime*.01,vW.y*.08))*.35*smoothstep(0.,.15,d);
-       vec3 col=mix(vec3(.06,.07,.11),vec3(.44,.49,.6),far);col=mix(col,vec3(.16,.3,.27),smoothstep(.0,.25,d)*.25*(1.-far));
+       vec3 col=mix(vec3(.07,.11,.21),vec3(.40,.49,.62),far);col=mix(col,vec3(.30,.40,.54),smoothstep(.0,.3,d)*.5);
        gl_FragColor=vec4(col,a);}`,
   });
 }
@@ -51,6 +51,12 @@ export function groundMaterial() {
        // ponds: indigo water with pale streaks, a thin ink edge
        float pond=smoothstep(.3,.27,n);float edge=smoothstep(.315,.3,n)-pond;
        vec3 water=mix(vec3(.24,.32,.43),vec3(.55,.6,.66),smoothstep(.62,.85,fbm(vec2(p.x*.03,p.y*.5))));
+       // printed water: rows of cut wave lines that swell and break into pale foam, like the print's sea
+       float wv=p.y*.42+sin(p.x*.09+fbm(p*.02)*6.)*1.6+fbm(p*.05)*3.;
+       float row=fract(wv),crest=smoothstep(.62,.9,fbm(vec2(p.x*.05,floor(wv)*3.1)));
+       float wl=smoothstep(.1,0.,abs(row-.5)-.02);
+       water=mix(water,vec3(.13,.2,.32),wl*.85);
+       water=mix(water,vec3(.93,.9,.82),smoothstep(.75,.95,row)*crest*.9);
        c=mix(c,water,pond);c=mix(c,vec3(.16,.15,.14),edge*.7);
        // into the paper and the haze with distance
        vec3 paper=vec3(.92,.87,.77);c=mix(c,paper,smoothstep(110.,480.,d)*.9);

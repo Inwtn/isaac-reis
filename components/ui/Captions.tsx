@@ -11,6 +11,7 @@ const rise: Variants = { from: { opacity: 0, y: 26 }, in: { opacity: 1, y: 0, tr
 const word: Variants = { from: { y: '110%', rotate: 4 }, in: { y: '0%', rotate: 0, transition: { duration: 1, ease } }, out: { y: '-110%', transition: { duration: 0.4, ease: [0.7, 0, 0.84, 0] } } };
 
 // a headline whose words rise out of a mask one by one
+const NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 function Words({ text, as = 'h2', className }: { text: string; as?: 'h1' | 'h2' | 'h3'; className?: string }) {
   const Tag = motion[as];
   return <Tag className={className} variants={{ in: { transition: { staggerChildren: 0.05 } }, out: {} }} aria-label={text}>
@@ -29,7 +30,7 @@ export function Captions({ go }: { go: Go }) {
     {/* the letters are drawn by the brush and then filled with live ink; this heading only holds their place */}
     <h1 className="name" aria-label={site.name}><span className="line">Isaac</span><span className="line">Almeida</span></h1>
     <motion.p className="lede" animate={{ opacity: writing ? 0 : 1, y: writing ? 14 : 0 }} transition={{ duration: 0.8 }}>{T(site.role)}</motion.p>
-    <motion.p className="cue" animate={{ opacity: 1 }} initial={{ opacity: 0 }}><i />{writing ? (lang === 'pt' ? 'Role a página: o pincel escreve.' : 'Scroll: the brush writes.') : (lang === 'pt' ? 'Continue rolando para rodar o filme. Clique para pingar tinta.' : 'Keep scrolling to roll the film. Click to drop ink.')}</motion.p>
+    <motion.p className="cue" animate={{ opacity: 1 }} initial={{ opacity: 0 }}><i />{writing ? (lang === 'pt' ? 'Role a página: o pincel escreve.' : 'Scroll: the brush writes.') : (lang === 'pt' ? 'Continue rolando para entrar no mundo. Clique para pingar tinta.' : 'Keep scrolling to enter the world. Click to drop ink.')}</motion.p>
   </>;
   else if (s.id === 'about') body = <>
     <motion.span className="kick" variants={rise}>{lang === 'pt' ? '初めまして, prazer' : '初めまして, nice to meet you'}</motion.span>
@@ -40,18 +41,18 @@ export function Captions({ go }: { go: Go }) {
   else if (s.id === 'gate') body = <>
     <motion.span className="kick" variants={rise}>{lang === 'pt' ? '門, o portal' : '門, the gate'}</motion.span>
     <Words text={lang === 'pt' ? 'Oito trabalhos depois do portal.' : 'Eight works beyond the gate.'} />
-    <motion.p className="lede" variants={rise}>{lang === 'pt' ? 'Cada pergaminho guarda um projeto. A câmera para diante de cada um.' : 'Each hanging scroll holds a project. The camera stops in front of each one.'}</motion.p>
+    <motion.p className="lede" variants={rise}>{lang === 'pt' ? 'Além do portal, cada lugar guarda um projeto. Role para passar de um ao outro.' : 'Past the gate, each place holds a project. Scroll to pass from one to the next.'}</motion.p>
   </>;
   else if (pi >= 0) { const p = projects[pi]; body = <>
-    <motion.div className="meta" variants={rise}><span>{lang === 'pt' ? 'Trabalho' : 'Work'} {pi + 1} / {projects.length}{p.year ? `, ${p.year}` : ''}</span><span>{T(p.kind)}</span></motion.div>
-    <Words as="h3" text={T(p.name)} />
+    <motion.div className="meta" variants={rise}><span className="no"><b aria-hidden="true">{NUM[pi]}</b>{lang === 'pt' ? 'Trabalho' : 'Work'} {String(pi + 1).padStart(2, '0')}<i>/</i>{String(projects.length).padStart(2, '0')}{p.year ? <em>{p.year}</em> : null}</span><span className="kind">{T(p.kind)}</span></motion.div>
+    <div className="ptitle"><span className="wm" aria-hidden="true">{p.kanji}</span><Words as="h3" text={T(p.name)} /></div>
     <motion.p className="lede" variants={rise}>{T(p.lede)}</motion.p>
     <motion.div className="cols" variants={rise}>
-      <div><h4>{lang === 'pt' ? 'Como funciona' : 'How it works'}</h4><ul className="notes">{p.notes.map((n, k) => <li key={k}><b>0{k + 1}</b>{T(n)}</li>)}</ul></div>
-      <div><h4>{lang === 'pt' ? 'Minha parte' : 'My part'}</h4><p className="role">{p.role ? T(p.role) : ''}</p>
-        <h4>Stack</h4><div className="chips">{p.stack.split(',').map((x) => <span key={x}>{x.trim()}</span>)}</div></div>
+      <div><h4><span>仕組</span>{lang === 'pt' ? 'Como funciona' : 'How it works'}</h4><ul className="notes">{p.notes.map((n, k) => <li key={k}><b>{NUM[k]}</b>{T(n)}</li>)}</ul></div>
+      <div><h4><span>担当</span>{lang === 'pt' ? 'Minha parte' : 'My part'}</h4><p className="role">{p.role ? T(p.role) : ''}</p>
+        <h4><span>道具</span>Stack</h4><div className="chips">{p.stack.split(',').map((x) => <span key={x}>{x.trim()}</span>)}</div></div>
     </motion.div>
-    {p.links.length > 0 && <motion.div className="links" variants={rise}>{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noopener">{T(l.label)}</a>)}</motion.div>}
+    {p.links.length > 0 && <motion.div className="links" variants={rise}>{p.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noopener">{T(l.label)}<i aria-hidden="true">→</i></a>)}</motion.div>}
   </>; }
   else if (s.id === 'process') body = <>
     <motion.span className="kick" variants={rise}>{lang === 'pt' ? '道, o caminho' : '道, the way'}</motion.span>
@@ -77,7 +78,7 @@ export function Captions({ go }: { go: Go }) {
       <button className="btn" onClick={async () => { try { await navigator.clipboard.writeText(site.email); } catch {} setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? (lang === 'pt' ? 'E-mail copiado' : 'Email copied') : (lang === 'pt' ? 'Copiar e-mail' : 'Copy email')}</button>
       <a href={site.github} target="_blank" rel="noopener">GitHub</a><a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
     </motion.div>
-    <motion.p className="fin" variants={rise}>{lang === 'pt' ? '終. Continue rolando: o filme recomeça.' : '終. Keep scrolling: the film starts again.'}</motion.p>
+    <motion.p className="fin" variants={rise}>{lang === 'pt' ? '終. Continue rolando: o caminho recomeça.' : '終. Keep scrolling: the path starts again.'}</motion.p>
   </>;
   return <div className={'captions ' + s.side + ' shot-' + s.id + (ready ? ' on' : '')}>
     <AnimatePresence mode="wait">

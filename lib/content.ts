@@ -46,7 +46,7 @@ export const projects: Project[] = [
     notes: [t('Service bound to the machine’s loopback', 'Serviço preso ao loopback da máquina'), t('Inspects methods without invoking them', 'Inspeciona métodos sem invocá-los'), t('Notes export as text or JSON', 'Notas exportáveis em texto ou JSON')],
     stack: 'C#, Node.js, PowerShell, ILSpy', links: [{ label: CS, href: W + 'lupa-net' }, { label: CD, href: 'https://github.com/Inwtn/lupa-net' }], role: t('Personal open source tool: analyzer, local service and interface.', 'Ferramenta pessoal open source: analisador, serviço local e interface.'), year: '2025' },
   { id: 'lab', kanji: '実', name: t('Experiments', 'Experimentos'), kind: t('Digital lab', 'Laboratório digital'),
-    lede: t('Prototypes, interfaces and studies of new ways to interact. This film is one of them.', 'Protótipos, interfaces e estudos de novas formas de interação. Este filme é um deles.'),
+    lede: t('Prototypes, interfaces and studies of new ways to interact. This site is one of them.', 'Protótipos, interfaces e estudos de novas formas de interação. Este site é um deles.'),
     notes: [t('Interaction prototypes', 'Protótipos de interação'), t('3D and simulation on the web', '3D e simulação na web'), t('Applied AI automation', 'Automação com IA aplicada')],
     stack: 'Three.js, GLSL, research', links: [{ label: t('GitHub', 'GitHub'), href: 'https://github.com/Inwtn' }], role: t('Research and prototypes, including this site.', 'Pesquisa e protótipos, incluindo este site.'), year: '2026' },
 ];

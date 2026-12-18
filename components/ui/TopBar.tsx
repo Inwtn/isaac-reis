@@ -19,10 +19,10 @@ export function TopBar({ go }: { go: Go }) {
         </div>
         <button className={'sound' + (sound ? ' on' : '')} onClick={() => { const v = !sound; setUI({ sound: v }); flute?.setMuted(!v); }} aria-label={sound ? (lang === 'pt' ? 'Desligar som' : 'Sound off') : (lang === 'pt' ? 'Ligar som' : 'Sound on')} aria-pressed={sound}>
           <span className="eq"><i /><i /><i /><i /></span>{lang === 'pt' ? 'Som' : 'Sound'}</button>
-        <button className="menu" onClick={() => setOpen(true)}>{lang === 'pt' ? 'Planos' : 'Shots'}<i /></button>
+        <button className="menu" onClick={() => setOpen(true)}>{lang === 'pt' ? 'Índice' : 'Index'}<i /></button>
       </div>
     </header>
-    <AnimatePresence>{open && <motion.nav className="shots" initial={{ clipPath: 'inset(0 0 100% 0)' }} animate={{ clipPath: 'inset(0 0 0% 0)' }} exit={{ clipPath: 'inset(100% 0 0% 0)' }} transition={{ duration: 0.7, ease: [0.7, 0, 0.2, 1] }} aria-label={lang === 'pt' ? 'Planos do filme' : 'Shots of the film'}>
+    <AnimatePresence>{open && <motion.nav className="shots" initial={{ clipPath: 'inset(0 0 100% 0)' }} animate={{ clipPath: 'inset(0 0 0% 0)' }} exit={{ clipPath: 'inset(100% 0 0% 0)' }} transition={{ duration: 0.7, ease: [0.7, 0, 0.2, 1] }} aria-label={lang === 'pt' ? 'Seções' : 'Sections'}>
       <button className="close" onClick={() => setOpen(false)}>{lang === 'pt' ? 'Fechar' : 'Close'}</button>
       <ol>{shots.map((s, i) => <motion.li key={s.id} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + i * 0.03, duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}>
         <button className={i === shot ? 'on' : ''} onClick={() => { setOpen(false); setTimeout(() => go(i), 350); }}><b>{s.kanji}</b><span className="n">{String(i + 1).padStart(2, '0')}</span><span className="t">{L(s.title)}</span></button>

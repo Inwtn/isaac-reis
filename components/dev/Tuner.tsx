@@ -22,6 +22,9 @@ export default function Tuner() {
       fogColor: { value: tune.fogColor, ...set('fogColor') },
     }),
     Print: folder({
+      print: { value: tune.print, min: 0, max: 1, step: 0.01, ...set('print') },
+      printLine: { value: tune.printLine, min: 0, max: 3, step: 0.05, ...set('printLine') },
+      printInk: { value: tune.printInk, min: 0, max: 1, step: 0.01, ...set('printInk') },
       film: { value: tune.film, min: 0, max: 2, step: 0.05, ...set('film') },
       vignette: { value: tune.vignette, min: 0, max: 1, step: 0.01, ...set('vignette') },
       grain: { value: tune.grain, min: 0, max: 0.6, step: 0.01, ...set('grain') },
