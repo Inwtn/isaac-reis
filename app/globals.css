@@ -195,7 +195,10 @@ body,.hud,.kick,.meta,.chips span,.index .n,.tc{font-variant-numeric:tabular-num
 /* every title is written with the ink brush; the old title face (Fell) carries everything else */
 h2,h3,.shots li .t{font-family:var(--title)!important;font-weight:var(--title-w)!important;-webkit-text-stroke:0!important}
 h2,h3{letter-spacing:.005em!important}
-.steps strong,.time strong,.mail,.top .mark,.hud .slate .nm,.index .t,.enter b{font-family:var(--sans)!important;font-weight:400!important}
+.mail,.top .mark,.hud .slate .nm,.index .t,.enter b{font-family:var(--sans)!important;font-weight:400!important}
+/* the brush face also writes the step names, the job titles and each project's description */
+.steps strong,.time strong,.cap:has(.ptitle) .lede,.notes li,.role{font-family:var(--title)!important;font-weight:400!important;letter-spacing:.01em}
+.cap:has(.ptitle) .lede{line-height:1.45}.notes li,.role{line-height:1.4}
 
 
 /* hero print */

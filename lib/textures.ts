@@ -20,11 +20,13 @@ function seal(x, cx, cy, s, ch) {
   x.restore();
 }
 
-// a hanging scroll: the project's character in big shodo, its name written down the side, a red seal
-export function scrollArt(kanji: string, name: string, seed: number) {
+// a hanging scroll: the project's character in big shodo, its name written down the side, a red seal.
+// quick: the character set straight from the brush font (a few ms) instead of painted stroke by stroke (1-2 s), so a
+// scroll is never blank while its full painting waits for a still moment
+export function scrollArt(kanji: string, name: string, seed: number, quick = false) {
   const W = 640, H = 1280; const { c, x, r } = washi(W, H, seed);
-  const k = paint(kanji, { size: 430, font: 'Boku', thick: 0.035, blur: 0.012, seed, angle: -0.5, dpr: 1 });
-  x.drawImage(k.canvas, (W - k.w) / 2, 110);
+  if (quick) { x.save(); x.fillStyle = '#16130f'; x.font = "400 430px Boku, 'Yuji Syuku', serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.translate(W / 2, 110 + 230); x.rotate(-0.5 * Math.PI / 180); x.fillText(kanji, 0, 0); x.restore(); }
+  else { const k = paint(kanji, { size: 430, font: 'Boku', thick: 0.035, blur: 0.012, seed, angle: -0.5, dpr: 1 }); x.drawImage(k.canvas, (W - k.w) / 2, 110); }
   // splatter
   x.fillStyle = '#16130f';
   for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = 120 + r() * 220; x.beginPath(); x.arc(W / 2 + Math.cos(a) * d * 0.8, 380 + Math.sin(a) * d * 0.6, 1 + r() * 5 * r(), 0, 7); x.fill(); }
@@ -71,14 +73,14 @@ function brocade(x, w, h, base, line, kind = 0) {
   x.globalAlpha = 1;
 }
 // a kakejiku in its full mount: brocade surround, gold ichimonji strips, the painting, two hanging futai
-export function mountedScroll(kanji: string, name: string, seed: number, tone = 0) {
+export function mountedScroll(kanji: string, name: string, seed: number, tone = 0, quick = false) {
   const W = 760, H = 1600; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   const bases = [['#2b3b7a', '#c9a24f'], ['#2f6e5f', '#d8c48a'], ['#6e2a2a', '#d4a85a']][tone % 3];
   const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bx = bc.getContext('2d'); brocade(bx, W, H, bases[0], bases[1], seed % 2); x.drawImage(bc, 0, 0);
   // jōge (top and bottom) in plain silk
   x.fillStyle = '#d9ccb0'; x.fillRect(0, 0, W, 170); x.fillRect(0, H - 150, W, 150);
   // gold ichimonji
-  const art = scrollArt(kanji, name, seed); const aw = 560, ah = (art.height / art.width) * aw, ax = (W - aw) / 2, ay = 230;
+  const art = scrollArt(kanji, name, seed, quick); const aw = 560, ah = (art.height / art.width) * aw, ax = (W - aw) / 2, ay = 230;
   const gold = x.createLinearGradient(0, 0, W, 0); gold.addColorStop(0, '#a8843c'); gold.addColorStop(0.5, '#e2c27a'); gold.addColorStop(1, '#a8843c');
   x.fillStyle = gold; x.fillRect(ax - 6, ay - 34, aw + 12, 30); x.fillRect(ax - 6, ay + ah + 4, aw + 12, 26);
   x.drawImage(art, ax, ay, aw, ah);

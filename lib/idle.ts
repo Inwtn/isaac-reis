@@ -9,8 +9,10 @@ import { film } from './store';
     away, inside the same still moment, instead of on the first frame that shows it (a stall in the middle of a move) */
 export const gpu = { upload: (t: unknown) => { void t; } };
 
-type Job = () => void;
+type Job = (() => void) & { near?: () => number };
 const first: Job[] = [], rest: Job[] = [];
+// of the waiting jobs, the one whose thing is nearest the camera goes first (jobs without a distance keep their order)
+const take = (q: Job[]) => { let b = 0; for (let i = 1; i < q.length; i++) if ((q[i].near?.() ?? Infinity) < (q[b].near?.() ?? Infinity)) b = i; return q.splice(b, 1)[0]; };
 let running = false;
 const STILL = 450; // ms without scrolling before a job may run
 
@@ -23,7 +25,7 @@ function pump() {
   if (!first.length && !rest.length) { running = false; return; }
   const wait = film.moved + STILL - performance.now();
   if (wait > 0) { setTimeout(() => idle(pump), wait + 10); return; }
-  const job = (first.shift() ?? rest.shift())!;
+  const job = first.length ? take(first) : take(rest);
   try { job(); } finally { idle(pump); }
 }
 
@@ -32,7 +34,8 @@ let soonSeen = 0;
 export const soonLeft = () => (soonSeen ? first.length : Infinity); // nothing queued yet: the scrolls have not mounted
 
 /** run `job` later, after the fonts are in, one job per still, idle slice; `soon` jobs (seen first) go before the rest */
-export function paintLater(job: Job, soon = false) {
+export function paintLater(job: () => void, soon = false, near?: () => number) {
+  (job as Job).near = near;
   (soon ? first : rest).push(job); if (soon) soonSeen++;
   if (running) return;
   running = true;
