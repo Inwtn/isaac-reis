@@ -17,7 +17,7 @@ import { Captions } from './ui/Captions';
 import { TopBar } from './ui/TopBar';
 import { Loader } from './ui/Loader';
 import { Index } from './ui/Index';
-import { DragonHero, HeroCaption } from './hero/DragonHero';
+import { DragonHero } from './hero/DragonHero';
 import { DevTools } from './dev/DevTools';
 import { tune, flag } from '@/lib/tune';
 import { useFrame } from '@react-three/fiber';
@@ -59,7 +59,7 @@ export default function Film() {
     film.narrow = innerWidth <= 820;
     const lenis = new Lenis({ infinite: true, syncTouch: true, lerp: 0.08, wheelMultiplier: 0.75, touchMultiplier: 1.3 });
     lenisRef.current = lenis;
-    lenis.on('scroll', ScrollTrigger.update);
+    lenis.on('scroll', () => { film.moved = performance.now(); ScrollTrigger.update(); });
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0);
 
@@ -165,6 +165,8 @@ export default function Film() {
   const heroCover = useCallback(() => { const ink = inkRef.current; if (!ink?.ok) return false; ink.cover(1, 650); return true; }, []);
   const heroReveal = useCallback(() => { const ink = inkRef.current; if (ink?.ok) { ink.wash(1300, 0.01); ink.open(); } }, []);
   const enter = useCallback(() => {
+    // the opening must play smoothly: the background painting waits until the ink has parted onto the dragon
+    film.moved = performance.now() + 3500;
     flute?.start(); setUI({ ready: true });
     const ink = inkRef.current;
     setTimeout(placeName, 120);
@@ -193,7 +195,6 @@ export default function Film() {
     <InkHand />
     <TopBar go={go} />
     <Captions go={go} />
-    <HeroCaption />
     <Index go={go} />
     <Hud go={go} />
     <Loader onEnter={enter} />

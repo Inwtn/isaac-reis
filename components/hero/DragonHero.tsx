@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { film, useUI, getUI } from '@/lib/store';
+import { film, getUI } from '@/lib/store';
 import { DragonPrint } from '@/lib/dragonPrint';
 
 /* The opening plate: the dragon print, alive. It sits under the ink overlay (the mouse smoke still drifts
@@ -54,18 +54,3 @@ export function DragonHero({ cover, reveal }: { cover: () => boolean; reveal: ()
   return still ? <img ref={img} className="hero-print" src="hero/print.jpg" alt="" /> : <canvas ref={cv} className="hero-print" aria-hidden="true" />;
 }
 
-/** The only words on the print: bottom left, over the waves, never over the dragon's face. */
-export function HeroCaption() {
-  const cap = useRef<HTMLDivElement>(null);
-  const ready = useUI((s) => s.ready), lang = useUI((s) => s.lang);
-  useEffect(() => {
-    let raf = 0;
-    const loop = () => { raf = requestAnimationFrame(loop); const el = cap.current; if (!el) return;
-      const o = getUI().shot === 0 ? Math.max(0, 1 - fadeOf(film.write) * 4) : 0; const v = o.toFixed(3); if (el.style.opacity !== v) el.style.opacity = v; };
-    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
-  }, []);
-  return <div ref={cap} className={'hero-cap' + (ready ? ' on' : '')}>
-    <p className="hero-who">Isaac Almeida</p>
-    <p className="hero-line">{lang === 'pt' ? 'Role para começar.' : 'Scroll to begin.'}</p>
-  </div>;
-}

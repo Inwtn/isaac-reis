@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DAY } from '@/lib/daylight';
+import { EXTENT } from '@/lib/river';
 
 export const PAPER = new THREE.Color('#ece7dd');
 export const NOISE = /* glsl */ `
@@ -11,55 +13,92 @@ float ridge(float x,float s){float v=0.,a=1.,m=0.,f=1.;for(int i=0;i<5;i++){floa
 export function rangeMaterial(seed: number, amp: number, freq: number, tone: number) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uS: { value: seed }, uA: { value: amp }, uF: { value: freq }, uT: { value: tone }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 } },
+    uniforms: { uS: { value: seed }, uA: { value: amp }, uF: { value: freq }, uT: { value: tone }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, ...DAY },
     vertexShader: /* glsl */ `varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: NOISE + /* glsl */ `uniform float uS,uA,uF,uT,uTime;uniform vec3 uCam;varying vec2 vU;varying vec3 vW;
+    fragmentShader: NOISE + SKY_GLSL + /* glsl */ `uniform float uS,uA,uF,uT,uTime;uniform vec3 uCam;varying vec2 vU;varying vec3 vW;
       void main(){float x=vU.x*uF;float top=.34+uA*pow(ridge(x,uS),1.25);float y=vU.y;if(y>top)discard;float d=top-y;
        float wash=exp(-d*12.)*.8+exp(-d*3.5)*.18;float cun=fbm(vec2(x*1.2+uS,y*2.))*.6+fbm(vec2(x*4.,y*5.))*.4;wash*=.55+.8*cun;
        float edge=smoothstep(.012,0.,d)*.85;float dry=step(.76,n2(vec2(x*8.,y*180.)))*smoothstep(0.,.04,d)*smoothstep(.2,.05,d)*.5;
-       float a=clamp(max(wash,edge)-dry,0.,1.);a*=1.-smoothstep(.01,.34,d)*.78;
+       float a=clamp(max(wash,edge)-dry,0.,1.);a*=1.-smoothstep(.01,.34,d)*.66;
        a*=smoothstep(0.,.14,vU.x)*smoothstep(1.,.86,vU.x);
        float dist=length(vW-uCam);float far=smoothstep(60.,700.,dist);a*=min(1.,uT*1.35)*(1.-far*.4)*smoothstep(14.,60.,dist);
        a*=1.-fbm(vec2(vW.x*.02+uTime*.01,vW.y*.08))*.35*smoothstep(0.,.15,d);
-       vec3 col=mix(vec3(.07,.11,.21),vec3(.40,.49,.62),far);col=mix(col,vec3(.30,.40,.54),smoothstep(.0,.3,d)*.5);
+       // colour in layers, the way the prints stack their ranges: sage and teal close by, deep indigo in the middle
+       // distance, pale blue far away; each ridge dark at the top and softening down its slope (bokashi)
+       float mid=smoothstep(70.,260.,dist);
+       vec3 ridgeC=mix(mix(vec3(.16,.30,.27),vec3(.08,.14,.33),mid),vec3(.42,.5,.66),far);
+       vec3 bodyC=mix(mix(vec3(.42,.56,.45),vec3(.32,.42,.62),mid),vec3(.62,.67,.76),far);
+       vec3 col=mix(ridgeC,bodyC,smoothstep(.0,.3,d)*.75);
+       col=mix(col,uSkyLow,far*.45+mid*.1);
        gl_FragColor=vec4(col,a);}`,
   });
 }
 
-// ground: paper with faint ink washes and the trodden path, fading into fog
-// the valley floor: a painted field of sage and ochre, rice paddies with their banks, ink washes and
-// still ponds that catch the sky; it fades into the paper with distance like the prints do
-export function groundMaterial() {
+// the valley floor: a painted field of sage and ochre, terraced rice paddies (some flooded, holding the sky), a
+// river running beside the path with printed wave lines and the sky and sun mirrored in it, and the trodden path
+// with its stepping stones. It fades into the paper with distance like the prints do. The sky colours come from
+// the hour of the day (lib/daylight), so the water turns gold at sunset and indigo at night.
+export const SKY_GLSL = /* glsl */ `
+uniform vec3 uSkyTop,uSkyMid,uSkyLow;uniform float uNight;uniform vec3 uSunDir;
+vec3 skyAt(float h){vec3 c=mix(uSkyLow,uSkyMid,smoothstep(-.02,.16,h));return mix(c,uSkyTop,smoothstep(.2,.7,h));}`;
+
+export function groundMaterial(mask: THREE.Texture) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { uCam: { value: new THREE.Vector3() } },
+    uniforms: { uCam: { value: new THREE.Vector3() }, uMask: { value: mask }, uT: { value: 0 }, ...DAY },
     vertexShader: /* glsl */ `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: NOISE + /* glsl */ `uniform vec3 uCam;varying vec3 vW;
+    fragmentShader: NOISE + SKY_GLSL + /* glsl */ `uniform vec3 uCam;uniform sampler2D uMask;uniform float uT;varying vec3 vW;
+      // still water: the sky seen in it (a flat mirror), the sun or moon as a broken streak, printed wave lines
+      vec3 water(vec2 p,float calm){
+        vec3 V=normalize(vW-uCam);vec3 R=vec3(V.x,-V.y,V.z);
+        vec2 wob=vec2(fbm(p*.08+uT*.05),fbm(p*.08-uT*.04))-.5;R.xz+=wob*.12*(1.-calm*.6);R=normalize(R);
+        vec3 c=skyAt(R.y)*.9;
+        float g=pow(max(0.,dot(R,normalize(uSunDir))),mix(60.,220.,uNight));
+        float brk=smoothstep(.35,.75,fbm(vec2(p.x*.4,p.y*1.6)+uT*.1));
+        c+=mix(vec3(1.,.72,.42),vec3(.95,.93,.85),uNight)*g*brk*1.4;
+        float wv=p.y*.42+sin(p.x*.09+fbm(p*.02)*6.)*1.6+fbm(p*.05)*3.+uT*.15;
+        float row=fract(wv),crest=smoothstep(.62,.9,fbm(vec2(p.x*.05,floor(wv)*3.1)));
+        float wl=smoothstep(.1,0.,abs(row-.5)-.02)*(1.-calm);
+        c=mix(c,c*.55+vec3(.02,.04,.08),wl*.55);
+        c=mix(c,vec3(.93,.9,.82)*mix(1.,.45,uNight),smoothstep(.78,.95,row)*crest*.6*(1.-calm));
+        return c;}
       void main(){vec2 p=vW.xz;float d=length(p-uCam.xz);
+       vec4 mk=texture2D(uMask,(p+${EXTENT.toFixed(1)})/${(EXTENT * 2).toFixed(1)});
        float n=fbm(p*.006),m=fbm(p*.03+7.),f=fbm(p*.22);
-       vec3 meadow=mix(vec3(.68,.66,.45),vec3(.5,.56,.37),m);
-       // paddies: tilted cells of slightly different greens and golds, with dark earth banks
-       vec2 cs=vec2(24.,16.);vec2 cl=floor(p/cs);float h=fract(sin(dot(cl,vec2(12.9898,78.233)))*43758.5453);
-       vec2 g=abs(fract(p/cs)-.5);float bank=smoothstep(.46,.5,max(g.x,g.y));
-       float zone=smoothstep(.52,.6,fbm(p*.0035+3.));
-       vec3 paddy=mix(vec3(.5,.61,.4),vec3(.76,.68,.4),h);paddy=mix(paddy,vec3(.38,.37,.3),bank*.55);
+       vec3 meadow=mix(vec3(.66,.66,.43),vec3(.47,.56,.36),m);
+       // terraced paddies: cells following gentle contour bands, dark earth banks, some of them flooded
+       float band=p.x*.7+p.y*.3+fbm(p*.01)*60.;
+       vec2 cs=vec2(22.,13.);vec2 q=vec2(p.x*.95+p.y*.3,band);vec2 cl=floor(q/cs);float h=fract(sin(dot(cl,vec2(12.9898,78.233)))*43758.5453);
+       vec2 gg=abs(fract(q/cs)-.5);float bank=smoothstep(.45,.5,max(gg.x,gg.y));
+       float zone=smoothstep(.44,.54,fbm(p*.0035+3.));
+       vec3 paddy=mix(vec3(.48,.62,.38),vec3(.78,.69,.38),h);
+       float flooded=step(.62,h)*zone;
+       paddy=mix(paddy,water(p,.85)*.92+vec3(.02,.03,.0),flooded*(1.-bank)*.8);
+       paddy=mix(paddy,vec3(.36,.33,.26),bank*.7);
        vec3 c=mix(meadow,paddy,zone);
        // grass: short ink flicks and a darker wash in the hollows
-       c*=1.-smoothstep(.62,.9,fbm(vec2(p.x*.6,p.y*.09)))*.18;
-       c=mix(c,vec3(.3,.31,.26),smoothstep(.6,.82,n)*.28);
-       c+= (f-.5)*.05;
-       // ponds: indigo water with pale streaks, a thin ink edge
-       float pond=smoothstep(.3,.27,n);float edge=smoothstep(.315,.3,n)-pond;
-       vec3 water=mix(vec3(.24,.32,.43),vec3(.55,.6,.66),smoothstep(.62,.85,fbm(vec2(p.x*.03,p.y*.5))));
-       // printed water: rows of cut wave lines that swell and break into pale foam, like the print's sea
-       float wv=p.y*.42+sin(p.x*.09+fbm(p*.02)*6.)*1.6+fbm(p*.05)*3.;
-       float row=fract(wv),crest=smoothstep(.62,.9,fbm(vec2(p.x*.05,floor(wv)*3.1)));
-       float wl=smoothstep(.1,0.,abs(row-.5)-.02);
-       water=mix(water,vec3(.13,.2,.32),wl*.85);
-       water=mix(water,vec3(.93,.9,.82),smoothstep(.75,.95,row)*crest*.9);
-       c=mix(c,water,pond);c=mix(c,vec3(.16,.15,.14),edge*.7);
-       // into the paper and the haze with distance
-       vec3 paper=vec3(.92,.87,.77);c=mix(c,paper,smoothstep(110.,480.,d)*.9);
+       c*=1.-smoothstep(.62,.9,fbm(vec2(p.x*.6,p.y*.09)))*.16*(1.-flooded);
+       c=mix(c,vec3(.3,.31,.26),smoothstep(.6,.82,n)*.25);
+       c+=(f-.5)*.05;
+       // little ponds in the hollows
+       float pond=smoothstep(.3,.27,n);float pedge=smoothstep(.315,.3,n)-pond;
+       c=mix(c,water(p,.3),pond);c=mix(c,vec3(.16,.15,.14),pedge*.7);
+       // the river: a damp bank of reeds and pebbles, then the water itself with an ink edge
+       float wet=smoothstep(.04,.35,mk.r),riv=smoothstep(.42,.6,mk.r);
+       c=mix(c,mix(vec3(.42,.43,.32),vec3(.55,.52,.42),n2(p*.9)),wet*(1.-riv)*.8);
+       c=mix(c,water(p,0.),riv);
+       c=mix(c,vec3(.12,.12,.13),(smoothstep(.36,.46,mk.r)-smoothstep(.46,.58,mk.r))*.75);
+       // the trodden path: packed earth with flat stepping stones, each with an ink outline
+       float path=smoothstep(.25,.6,mk.g);
+       vec3 earth=mix(vec3(.66,.58,.44),vec3(.58,.5,.38),fbm(p*.4));
+       vec2 sp=p*.5;vec2 sc=floor(sp);vec2 jit=vec2(fract(sin(dot(sc,vec2(41.3,17.9)))*9e3),fract(sin(dot(sc,vec2(23.1,61.7)))*9e3))-.5;
+       float sd=length(fract(sp)-.5+jit*.25)*(1.+.25*n2(sp*3.));
+       float keep=step(.5,fract(sin(dot(sc,vec2(7.7,3.1)))*4e3))*step(.6,mk.g);
+       float stone=smoothstep(.3,.26,sd)*keep;float sline=smoothstep(.33,.3,sd)*keep-stone;
+       earth=mix(earth,mix(vec3(.6,.59,.55),vec3(.48,.48,.46),n2(sp*5.)),stone);earth=mix(earth,vec3(.22,.21,.19),sline*.7);
+       c=mix(c,earth,path*.85*(1.-riv));
+       // into the paper and the haze with distance; the far haze takes the colour of the low sky
+       vec3 paper=mix(vec3(.92,.87,.77),uSkyLow,.55+uNight*.45);c=mix(c,paper,smoothstep(130.,520.,d)*.9);
        float a=smoothstep(2.,10.,d)*.98+.02;
        gl_FragColor=vec4(c,a);}`,
   });

@@ -6,10 +6,12 @@ import { film } from '@/lib/store';
 import { tune, timeline } from '@/lib/tune';
 import { at, tangent, right, spot } from '@/lib/path';
 import { shots, shotMid, projects, stack } from '@/lib/content';
-import { rangeMaterial, groundMaterial, outlineMaterial, NOISE, PAPER } from './materials';
+import { rangeMaterial, groundMaterial, outlineMaterial, NOISE, PAPER, SKY_GLSL } from './materials';
+import { DAY, day, setHour } from '@/lib/daylight';
+import { groundMask, riverGap } from '@/lib/river';
 import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
 import { paintTree } from '@/lib/paintedTrees';
-import { paintLater } from '@/lib/idle';
+import { paintLater, gpu } from '@/lib/idle';
 import { paintPagoda, paintHall, paintBamboo, paintSusuki, paintCrane, paintBloom } from '@/lib/paintedScene';
 
 const v = () => new THREE.Vector3();
@@ -55,37 +57,56 @@ function Rig() {
   return null;
 }
 
-/* ---------- sky: a warm dusk dome, a vermilion sun, gold-edged clouds ---------- */
+/* ---------- sky: a dome coloured by the hour, a vermilion sun that sets, a moon and stars at night, printed clouds ---------- */
 function Sky() {
   const { camera } = useThree();
-  const dome = useMemo(() => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+  const dome = useMemo(() => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...DAY, uT: { value: 0 } },
     vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + `varying vec3 vP;void main(){float h=vP.y;vec3 top=vec3(.86,.83,.76),mid=vec3(.94,.89,.80),low=vec3(.97,.84,.68);
-      vec3 c=mix(low,mid,smoothstep(-.02,.16,h));c=mix(c,top,smoothstep(.2,.7,h));c+=(fbm(vP.xz*6.+vP.y*3.)-.5)*.025;gl_FragColor=vec4(c,1.);}` }), []);
+    fragmentShader: NOISE + SKY_GLSL + `uniform float uT;varying vec3 vP;void main(){float h=vP.y;vec3 c=skyAt(h);c+=(fbm(vP.xz*6.+vP.y*3.)-.5)*.025;
+      // stars come out with the night, a few of them twinkling
+      if(uNight>.01){vec2 st=vec2(atan(vP.z,vP.x)*90.,vP.y*180.);vec2 ci=floor(st);float hs=h1(ci);float star=step(.982,hs)*smoothstep(.16,.02,length(fract(st)-.5))*smoothstep(.03,.3,h);
+        c+=vec3(.92,.92,1.)*star*uNight*(.6+.4*sin(uT*1.7+hs*91.));}
+      gl_FragColor=vec4(c,1.);}` }), []);
+  const moonMat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { ...DAY },
+    vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: NOISE + `uniform float uNight;varying vec2 vU;void main(){vec2 q=vU-.5;float r=length(q);
+      float disc=smoothstep(.2,.19,r);float halo=exp(-r*9.)*.45;vec3 c=vec3(1.,.98,.9)*(1.-fbm(q*9.+4.)*.18*disc);
+      gl_FragColor=vec4(c,(disc+halo*(1.-disc))*uNight);}` }), []);
+  const moon = useRef<THREE.Mesh>(null!);
+  const sunMat = useRef<THREE.MeshBasicMaterial>(null!);
   const sunTex = useMemo(() => { const t = new THREE.CanvasTexture(sunArt()); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
   const sun = useRef<THREE.Mesh>(null!), domeRef = useRef<THREE.Mesh>(null!);
-  const cloudMat = (seed: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uSeed: { value: seed }, uT: { value: 0 } },
+  const cloudMat = (seed: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uSeed: { value: seed }, uT: { value: 0 }, ...DAY },
     vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + `uniform float uSeed,uT;varying vec2 vU;void main(){vec2 p=vU*vec2(4.,1.6)+vec2(uSeed*7.1+uT*.01,uSeed);
+    fragmentShader: NOISE + SKY_GLSL + `uniform float uSeed,uT;varying vec2 vU;void main(){vec2 p=vU*vec2(4.,1.6)+vec2(uSeed*7.1+uT*.01,uSeed);
       float base=fbm(p)*.65+fbm(p*2.3+3.)*.35;vec2 q=(vU-.5)*vec2(1.,2.2);float fall=1.-smoothstep(.15,.5,length(q)+(fbm(p*1.5)-.5)*.25);
       // printed clouds: a flat cream shape cut with a hard edge, an ink outline and curling contour lines inside
       float f=base*fall+fall*.35;if(f<.42)discard;
       float outl=smoothstep(.47,.44,f);
       float k=f*3.2;float curl=smoothstep(.06,.0,.5-abs(fract(k)-.5))*step(.56,f);
       vec3 c=mix(vec3(.95,.93,.88),vec3(.88,.86,.81),smoothstep(.5,.9,1.-vU.y)*.6);
-      c=mix(c,vec3(.12,.14,.2),max(outl,curl*.75));gl_FragColor=vec4(c,1.);}` });
+      c=mix(c,uSkyMid*1.05,.35+uNight*.4);c=mix(c,vec3(.12,.14,.2),max(outl,curl*.75));gl_FragColor=vec4(c,1.);}` });
   const clouds = useMemo(() => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2 + i * 0.37;
     return { m: cloudMat(i * 1.37 + 0.5), pos: new THREE.Vector3(Math.cos(a) * (330 + (i % 3) * 70), 42 + (i % 5) * 14, Math.sin(a) * (330 + (i % 3) * 70)), s: 170 + (i % 4) * 50 }; }), []);
   const cref = useRef<THREE.Mesh[]>([]);
-  useFrame(() => {
+  const sd = useMemo(() => new THREE.Vector3(), []), md = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ clock }) => {
+    setHour(film.u); dome.uniforms.uT.value = clock.elapsedTime;
     domeRef.current.position.copy(camera.position);
     const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
-    sun.current.position.set(camera.position.x + f.x * 700 + f.z * 220, 150, camera.position.z + f.z * 700 - f.x * 220); sun.current.lookAt(camera.position);
+    // the sun sinks with the hour (behind the ranges at sunset); the moon rises on the other side of the view
+    sun.current.position.set(camera.position.x + f.x * 700 + f.z * 220, day.sun, camera.position.z + f.z * 700 - f.x * 220); sun.current.lookAt(camera.position);
+    sun.current.visible = day.sun > -30; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.8;
+    moon.current.position.set(camera.position.x + f.x * 700 - f.z * 260, 135, camera.position.z + f.z * 700 + f.x * 260); moon.current.lookAt(camera.position); moon.current.visible = day.night > 0.01;
+    // the light the water mirrors: the sun by day, the moon by night
+    sd.copy(sun.current.position).sub(camera.position).normalize(); md.copy(moon.current.position).sub(camera.position).normalize();
+    DAY.uSunDir.value.copy(sd).lerp(md, Math.min(1, day.night * 1.4)).normalize();
     cref.current.forEach((m) => m && m.lookAt(camera.position.x, m.position.y, camera.position.z)); clouds.forEach((c) => (c.m.uniforms.uT.value = performance.now() / 1000));
   });
   return <>
     <mesh ref={domeRef} material={dome} renderOrder={-10}><sphereGeometry args={[1500, 32, 16]} /></mesh>
-    <mesh ref={sun} renderOrder={-7}><planeGeometry args={[150, 150]} /><meshBasicMaterial map={sunTex} transparent depthWrite={false} fog={false} toneMapped={false} /></mesh>
+    <mesh ref={sun} renderOrder={-7}><planeGeometry args={[150, 150]} /><meshBasicMaterial ref={sunMat} map={sunTex} transparent depthWrite={false} fog={false} toneMapped={false} /></mesh>
+    <mesh ref={moon} material={moonMat} renderOrder={-7}><planeGeometry args={[120, 120]} /></mesh>
     {clouds.map((c, i) => <mesh key={i} ref={(e) => { if (e) cref.current[i] = e; }} material={c.m} position={c.pos} scale={[c.s, c.s * 0.34, 1]} renderOrder={-8}><planeGeometry args={[1, 1]} /></mesh>)}
   </>;
 }
@@ -104,10 +125,10 @@ function Mountains() {
     }
     return out;
   }, []);
-  const mist = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 } },
+  const mist = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, ...DAY },
     vertexShader: `varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: NOISE + `uniform float uT;varying vec2 vU;varying vec3 vW;void main(){float a=smoothstep(0.,.35,vU.y)*smoothstep(1.,.45,vU.y)*smoothstep(0.,.2,vU.x)*smoothstep(1.,.8,vU.x);
-      a*=.35+.65*fbm(vec2(vW.x*.01+uT*.01,vW.z*.01));gl_FragColor=vec4(vec3(.97,.95,.92),a*.55);}` }), []);
+    fragmentShader: NOISE + SKY_GLSL + `uniform float uT;varying vec2 vU;varying vec3 vW;void main(){float a=smoothstep(0.,.35,vU.y)*smoothstep(1.,.45,vU.y)*smoothstep(0.,.2,vU.x)*smoothstep(1.,.8,vU.x);
+      a*=.35+.65*fbm(vec2(vW.x*.01+uT*.01,vW.z*.01));gl_FragColor=vec4(mix(vec3(.97,.95,.92),uSkyLow*1.25,max(uNight,.25)),a*.55);}` }), []);
   const mists = useMemo(() => { let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 26 }, () => { const a = r() * Math.PI * 2, rad = 120 + r() * 380; return new THREE.Vector3(Math.cos(a) * rad, 2 + r() * 10, Math.sin(a) * rad); }); }, []);
   const refs = useRef<THREE.Mesh[]>([]), prefs = useRef<THREE.Mesh[]>([]), mrefs = useRef<THREE.Mesh[]>([]);
   const geo = useMemo(() => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), []);
@@ -124,13 +145,13 @@ function Mountains() {
 
 function Atmosphere() {
   const { scene } = useThree(); const c = useMemo(() => new THREE.Color(), []);
-  useFrame(() => { const f = scene.fog as THREE.Fog | null; if (!f) return; f.near = tune.fogNear; f.far = tune.fogFar; f.color.copy(c.set(tune.fogColor)); });
+  useFrame(() => { const f = scene.fog as THREE.Fog | null; if (!f) return; f.near = tune.fogNear; f.far = tune.fogFar; f.color.copy(day.fog); void c; });
   return null;
 }
 
 function Ground() {
-  const { camera } = useThree(); const m = useMemo(groundMaterial, []);
-  useFrame(() => m.uniforms.uCam.value.copy(camera.position));
+  const { camera } = useThree(); const m = useMemo(() => groundMaterial(groundMask()), []);
+  useFrame(({ clock }) => { m.uniforms.uCam.value.copy(camera.position); m.uniforms.uT.value = clock.elapsedTime; });
   return <mesh material={m} rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.6, 0]} renderOrder={-3}><planeGeometry args={[1800, 1800]} /></mesh>;
 }
 
@@ -175,7 +196,7 @@ function Kakejiku({ pi }: { pi: number }) {
   const pos = spot(m, side * 10, 0.01, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
   const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []), gold = useMemo(() => toon(PAL.gold), []), red = useMemo(() => toon(PAL.vermilion), []);
   const texture = useMemo(() => { const t = new THREE.CanvasTexture(scrollPlaceholder(pi)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, []);
-  useEffect(() => { const draw = () => { texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi); texture.needsUpdate = true; }; paintLater(draw, true); }, [pr, pi, texture]);
+  useEffect(() => { const draw = () => { texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi); texture.needsUpdate = true; gpu.upload(texture); }; paintLater(draw, true); }, [pr, pi, texture]);
   const paper = useMemo(() => new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }), [texture]);
   const g = useMemo(() => ({ post: new THREE.BoxGeometry(0.42, 14, 0.42), beam: new THREE.BoxGeometry(7.8, 0.4, 0.5), roof: sweptBeam(9.4, 0.45, 2.2, 0.55), roller: new THREE.CylinderGeometry(0.17, 0.17, 5.8, 16).rotateZ(Math.PI / 2), knob: new THREE.CylinderGeometry(0.26, 0.26, 0.5, 16).rotateZ(Math.PI / 2),
     sheet: (() => { const s = new THREE.PlaneGeometry(5.4, 11.4, 24, 1); const a = s.attributes.position; for (let k = 0; k < a.count; k++) a.setZ(k, Math.cos((a.getX(k) / 2.7) * Math.PI * 0.5) * 0.2); s.computeVertexNormals(); return s; })() }), []);
@@ -233,6 +254,9 @@ function Lanterns() {
   const i = idx('journey'), s = shots[i];
   const stone = useMemo(() => toon('#8d877c'), []), dark = useMemo(() => toon('#4b463f'), []);
   const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffbe73', toneMapped: false }), []);
+  const halo = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...DAY },
+    vertexShader: `varying vec2 vU;void main(){vU=uv;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy;gl_Position=projectionMatrix*c;}`,
+    fragmentShader: `uniform float uNight;varying vec2 vU;void main(){float r=length(vU-.5);float a=exp(-r*7.)*(.15+uNight*.85);gl_FragColor=vec4(vec3(1.,.72,.38)*a,a);}` }), []);
   const g = useMemo(() => ({ base: new THREE.CylinderGeometry(1.1, 1.4, 0.8, 8), shaft: new THREE.CylinderGeometry(0.45, 0.55, 3, 8), table: new THREE.BoxGeometry(2.2, 0.5, 2.2), fire: new THREE.BoxGeometry(1.6, 1.6, 1.6), roof: new THREE.ConeGeometry(2.3, 1.4, 4), jewel: new THREE.SphereGeometry(0.35, 10, 8) }), []);
   return <group>{[0, 1, 2, 3].map((k) => { const u = s.a + (s.b - s.a) * (0.15 + k * 0.24); const pos = spot(u, (k % 2 ? -1 : 1) * 7.5, 0.004, 0); const ry = facing(u) + Math.PI / 4;
     return <group key={k} position={[pos.x, -1.6, pos.z]} rotation={[0, ry, 0]}>
@@ -240,6 +264,7 @@ function Lanterns() {
       <Inked geo={g.fire} mat={stone} position={[0, 5, 0]} /><mesh material={glow} position={[0, 5, 0]}><boxGeometry args={[1.65, 0.85, 0.9]} /></mesh><mesh material={glow} position={[0, 5, 0]}><boxGeometry args={[0.9, 0.85, 1.65]} /></mesh>
       <Inked geo={g.roof} mat={dark} position={[0, 6.5, 0]} rotation={[0, Math.PI / 4, 0]} /><Inked geo={g.jewel} mat={dark} position={[0, 7.35, 0]} />
       <pointLight color="#ffb05a" intensity={18} distance={14} position={[0, 5, 0]} />
+      <mesh material={halo} position={[0, 5, 0]} renderOrder={2}><planeGeometry args={[9, 9]} /></mesh>
     </group>; })}</group>;
 }
 
@@ -249,7 +274,7 @@ function Ema() {
   const pos = spot(m, side * 22, 0.024, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
   const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []);
   const mats = useMemo(() => stack.map(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, transparent: true, toneMapped: false }); }), []);
-  useEffect(() => mats.forEach((mm, k) => paintLater(() => { (mm.map as THREE.CanvasTexture).image = emaArt(stack[k], 50 + k); mm.map!.needsUpdate = true; })), [mats]);
+  useEffect(() => mats.forEach((mm, k) => paintLater(() => { (mm.map as THREE.CanvasTexture).image = emaArt(stack[k], 50 + k); mm.map!.needsUpdate = true; gpu.upload(mm.map); })), [mats]);
   const omamori = [PAL.jade, PAL.indigo, PAL.vermilion, PAL.sakura, PAL.gold];
   const refs = useRef<THREE.Object3D[]>([]);
   useFrame(({ clock }) => refs.current.forEach((r, k) => { if (r) r.rotation.z = Math.sin(clock.elapsedTime * 1.1 + k) * 0.05 + film.vel * 0.2; }));
@@ -298,13 +323,16 @@ function Air() {
   const pts = useMemo(() => { const g = new THREE.BufferGeometry(), p = new Float32Array(PN * 3), s = new Float32Array(PN); let q = 5; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < PN; i++) { p[i * 3] = (r() - 0.5) * 160; p[i * 3 + 1] = r() * 40; p[i * 3 + 2] = (r() - 0.5) * 160; s[i] = r(); }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 1)); return g; }, []);
-  const pm = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uPR: { value: 1 } },
+  const pm = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uPR: { value: 1 }, ...DAY },
     vertexShader: `attribute float s;uniform float uTime,uPR;uniform vec3 uCam;varying float vA;varying float vS;void main(){vec3 p=position;vS=s;
       p.xz=uCam.xz+mod(p.xz-uCam.xz+80.,160.)-80.;p.x+=sin(uTime*.4+s*40.)*3.;p.y=mod(p.y-uTime*(.6+s*.9),40.)-6.;
-      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=uPR*(s>.62?2.6:1.)*(1.+s*3.)*(70./d);vA=smoothstep(120.,15.,d)*smoothstep(1.,6.,d)*(.35+s*.5);}`,
-    fragmentShader: `varying float vA;varying float vS;void main(){vec2 q=gl_PointCoord-.5;
-      if(vS>.62){q=mat2(.8,-.6,.6,.8)*q;float r=length(q*vec2(1.,1.7));if(r>.42)discard;gl_FragColor=vec4(vS>.82?vec3(.70,.16,.12):vec3(.80,.22,.16),min(1.,vA*1.6)*smoothstep(.42,.36,r));return;}
-      float r=length(q);if(r>.5)discard;gl_FragColor=vec4(vec3(.1),vA*.8*smoothstep(.5,.2,r));}` }), []);
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=uPR*(s>.45?2.8:1.)*(1.+s*3.)*(70./d);vA=smoothstep(120.,15.,d)*smoothstep(1.,6.,d)*(s>.45?.85:.35+s*.5);}`,
+    fragmentShader: `uniform float uNight,uTime;varying float vA;varying float vS;void main(){vec2 q=gl_PointCoord-.5;
+      if(vS>.45){float h=fract(vS*53.7);float an=h*6.283;q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;float r=length(q*vec2(1.,1.7));if(r>.42)discard;vec3 c=h<.34?vec3(.96,.55,.64):h<.56?vec3(.88,.20,.14):h<.72?vec3(.78,.16,.38):h<.86?vec3(.98,.76,.80):vec3(.93,.62,.18);c=mix(c*1.08,c*.82,smoothstep(.0,.42,r));gl_FragColor=vec4(c,min(1.,vA*1.5)*smoothstep(.42,.34,r)*(1.-uNight*.7));return;}
+      // by day a fleck of ash; at night a firefly, blinking slowly
+      float r=length(q);if(r>.5)discard;float blink=.35+.65*smoothstep(-.2,.9,sin(uTime*(1.3+vS*2.)+vS*60.));
+      vec3 col=mix(vec3(.1),vec3(1.,.9,.45),uNight);float al=mix(vA*.8*smoothstep(.5,.2,r),min(1.,vA*2.2)*smoothstep(.5,.0,r)*blink,uNight);
+      gl_FragColor=vec4(col,al);}` }), []);
   // spirit flames drift near the lanterns and the gate
   const wisps = useMemo(() => [idx('journey'), idx('gate'), idx('process')].flatMap((si, k) => [0, 1].map((j) => ({ base: spot(shotMid(si) + 0.006 * j, (j ? -1 : 1) * (6 + k * 2), 0.01, 5 + j * 2), ph: k * 2 + j }))), []);
   const wm = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -359,6 +387,7 @@ function Countryside() {
       while (placed < pl.n && tries++ < pl.n * 40) {
         const u = r(), sd = (r() < 0.5 ? -1 : 1) * (pl.sd[0] + Math.pow(r(), 0.8) * (pl.sd[1] - pl.sd[0])), p = spot(u, sd, 0, 0);
         if (!clear(p, pl.near)) continue;
+        if (riverGap(p.x, p.z) < (pl.k === 'susuki' ? 0.5 : pl.k === 'hall' || pl.k === 'pagoda' ? 12 : 5)) continue;
         const v0 = mats[placed % pl.vars], h = pl.h[0] + r() * (pl.h[1] - pl.h[0]);
         out.push({ v: v0, pos: new THREE.Vector3(p.x, -1.6 + h / 2, p.z), sign: r() < 0.5 ? -1 : 1, h }); placed++;
       }
@@ -367,7 +396,7 @@ function Countryside() {
   }, []);
   const refs = useRef<THREE.Mesh[]>([]);
   useEffect(() => data.variants.forEach((v) => paintLater(() => {
-    const art = paintKind(v.k, v.seed); const t = v.m.map!; t.image = art.c; t.needsUpdate = true; v.a = art.a;
+    const art = paintKind(v.k, v.seed); const t = v.m.map!; t.image = art.c; t.needsUpdate = true; gpu.upload(t); v.a = art.a;
     data.out.forEach((o, i) => { if (o.v === v && refs.current[i]) refs.current[i].scale.x = o.h * v.a * o.sign; });
   }, true)), [data]);
   useFrame(() => refs.current.forEach((m) => m && m.lookAt(camera.position.x, m.position.y, camera.position.z)));
@@ -398,8 +427,21 @@ function Cranes() {
   return <group>{birds.map((_, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} material={mat} renderOrder={-6}><planeGeometry args={[1, 1]} /></mesh>)}</group>;
 }
 
+/* compile every shader once, up front, and let painted textures go straight to the GPU: otherwise each new kind of
+   object compiles its program on the first frame it is seen, a pause of a few hundred ms in the middle of a move */
+function Warmup() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    gpu.upload = (t) => gl.initTexture(t as THREE.Texture);
+    const id = requestAnimationFrame(() => { gl.compileAsync(scene, camera).catch(() => gl.compile(scene, camera)); });
+    return () => { cancelAnimationFrame(id); gpu.upload = () => {}; };
+  }, [gl, scene, camera]);
+  return null;
+}
+
 export function World() {
   return <>
+    <Warmup />
     <color attach="background" args={[PAPER]} />
     <fog attach="fog" args={['#eadcc3', 110, 600]} />
     <ambientLight intensity={1.1} color="#fff3e2" />

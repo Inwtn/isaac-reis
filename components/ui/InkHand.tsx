@@ -21,7 +21,7 @@ export function InkHand() {
     const size = () => {
       const old = document.createElement('canvas'); old.width = c.width; old.height = c.height; if (c.width) old.getContext('2d')!.drawImage(c, 0, 0);
       dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr;
-      g.drawImage(old, 0, 0, c.width, c.height);
+      if (old.width && old.height && c.width && c.height) g.drawImage(old, 0, 0, c.width, c.height); // a zero-size window (minimized) has nothing to keep
     };
     size(); addEventListener('resize', size);
 

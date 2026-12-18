@@ -9,6 +9,7 @@ export const film = {
   mx: 0, my: 0,  // pointer, -0.5..0.5
   narrow: false,
   write: 0,      // the brush prelude, 0..1
+  moved: 0,      // when the scroll last moved (performance.now()), so heavy work can wait for a still moment
 };
 
 // where the calligraphy brush is (screen px), written by the prelude, read by the 3D brush

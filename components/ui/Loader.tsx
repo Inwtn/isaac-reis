@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { site, shots } from '@/lib/content';
 import { useUI } from '@/lib/store';
+import { soonLeft } from '@/lib/idle';
 
 // The opening card on black. When everything has loaded it waits for a click: that click starts the sound,
 // the ink boils into smoke, and only then does the frame open.
@@ -12,15 +13,16 @@ export function Loader({ onEnter }: { onEnter: () => void }) {
   useEffect(() => {
     const t0 = performance.now(); let raf = 0, fonts = false;
     Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]).then(() => { fonts = true; });
-    const tick = () => { const k = Math.min(1, (performance.now() - t0) / 2200); setPc(Math.round(k * 100)); if (k < 1 || !fonts) raf = requestAnimationFrame(tick); else setLoaded(true); };
+    const tick = () => { const k = Math.min(1, (performance.now() - t0) / 2200); setPc(Math.round(k * 100)); // the click waits for the scrolls to be painted (a 1 s paint landing on the opening would freeze the ink), at most 6 s
+      const painted = soonLeft() === 0 || performance.now() - t0 > 6000;
+      if (k < 1 || !fonts || !painted) raf = requestAnimationFrame(tick); else setLoaded(true); };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, []);
   const enter = () => { if (!loaded || !show) return; setShow(false); onEnter(); };
   useEffect(() => { if (!loaded) return; const k = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') enter(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); });
   return <AnimatePresence>{show && <motion.div className={'loader' + (loaded ? ' ready' : '')} onClick={enter} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}>
     <div className="card">
-      <motion.span className="kana" initial={{ opacity: 0 }} animate={{ opacity: 0.7 }} transition={{ delay: 0.3, duration: 1.2 }}>{site.kana}</motion.span>
-      <motion.h2 initial={{ opacity: 0, letterSpacing: '.5em' }} animate={{ opacity: 1, letterSpacing: '.22em' }} transition={{ duration: 2, ease: [0.2, 0.7, 0.2, 1] }}>ISAAC ALMEIDA</motion.h2>
+      <motion.span className="kana" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 1.6 }} aria-label={site.name}>{site.kana}</motion.span>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 0.6 }} transition={{ delay: 0.8 }}>{lang === 'pt' ? `uma jornada em ${shots.length} lugares` : `a journey through ${shots.length} places`}</motion.p>
       <AnimatePresence mode="wait">
         {!loaded ? <motion.span key="pc" className="pc" exit={{ opacity: 0 }}>{String(pc).padStart(3, '0')}</motion.span>

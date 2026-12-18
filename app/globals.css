@@ -20,7 +20,7 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 .loader{position:fixed;inset:0;z-index:60;background:var(--ink);display:grid;place-items:center;color:var(--paper)}
 .loader .card{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
 .loader h2{font:800 clamp(30px,4.4vw,64px)/1 var(--mincho);letter-spacing:.22em;padding-left:.22em}
-.loader .kana{font:400 14px var(--mincho);letter-spacing:.5em}
+.loader .kana{font:600 clamp(26px,3.2vw,46px)/1.2 var(--mincho);letter-spacing:.3em;padding-left:.3em}
 .loader p{font:400 12px var(--mono);letter-spacing:.14em}
 .loader .pc{font:400 11px var(--mono);opacity:.5;margin-top:22px}
 
@@ -191,20 +191,17 @@ a,button,[role=button],a *,button *{cursor:var(--cur-hot)}
 body,.hud,.kick,.meta,.chips span,.index .n,.tc{font-variant-numeric:tabular-nums}
 .kick,.meta,.hud .slate,.hud .tc,.hud .rec,.stack,.fin,.cue,.time span,.notes b,.cols h4,.loader p,.loader .pc,.lang button,.enter small{letter-spacing:.08em}
 /* titles: Shippori Mincho B1 800. body: Zen Old Mincho. small labels: Zen Kaku Gothic Antique */
-:root{--title:'Fell','Mincho',serif;--title-w:400}
-h2,h3,.steps strong,.time strong,.mail{font-family:var(--title)!important;font-weight:var(--title-w)!important}
+:root{--title:'Ink','Fell','Mincho',serif;--title-w:400}
+/* every title is written with the ink brush; the old title face (Fell) carries everything else */
+h2,h3,.shots li .t{font-family:var(--title)!important;font-weight:var(--title-w)!important;-webkit-text-stroke:0!important}
+h2,h3{letter-spacing:.005em!important}
+.steps strong,.time strong,.mail,.top .mark,.hud .slate .nm,.index .t,.enter b{font-family:var(--sans)!important;font-weight:400!important}
 
 
 /* hero print */
 .stage .hero-print{z-index:1;pointer-events:none}
 img.hero-print{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:56% 33%;z-index:1;pointer-events:none}
-.hero-cap{position:fixed;left:4vw;bottom:calc(var(--bar) + 3.5vh);z-index:5;pointer-events:none;color:#221d19;opacity:0;max-width:min(30ch,78vw);
-  background:#ede2c8;padding:.85em 1.1em .9em;border:1px solid #221d19;box-shadow:inset 0 0 0 3px #ede2c8,inset 0 0 0 4px rgba(34,29,25,.55)}
-.hero-cap:not(.on){visibility:hidden}
-.hero-who{font-family:var(--title,var(--mincho));font-size:clamp(20px,2.2vw,30px);line-height:1.1;margin:0 0 .35em}
-.hero-line{font-family:var(--sans);font-size:13.5px;letter-spacing:.02em;line-height:1.5;margin:0;color:#3d352e}
 html.hero-on .captions,html.hero-on .calli,html.hero-on .hanko,html.hero-on .index{opacity:0!important;transition:opacity .5s}
-@media (max-width:820px){.hero-cap{left:6vw;bottom:calc(var(--bar) + 3vh)}}
 
 /* writing on the screen with the mouse held down (components/ui/InkHand.tsx) */
 .inkhand{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;mix-blend-mode:multiply;opacity:.9}
@@ -225,7 +222,7 @@ html.inking,html.inking *{user-select:none!important;-webkit-user-select:none!im
 .ptitle{position:relative;isolation:isolate}
 .ptitle .wm{position:absolute;right:-.06em;top:50%;transform:translateY(-52%) rotate(-4deg);z-index:-1;pointer-events:none;
   font:400 clamp(120px,13vw,240px)/1 var(--brush);color:var(--seal);opacity:.13;mix-blend-mode:multiply}
-.ptitle h3{letter-spacing:-.012em;line-height:.95;padding-top:6px;font-size:clamp(64px,7.2vw,132px);-webkit-text-stroke:.018em var(--ink)}
+.ptitle h3{line-height:1;padding-top:6px;font-size:clamp(64px,7.2vw,132px)}
 .ptitle h3 .w:first-child>span::first-letter{color:var(--ink)}
 
 /* section labels: a small brushed Japanese word, then the label in spaced capitals */
