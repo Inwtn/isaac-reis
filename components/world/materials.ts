@@ -16,20 +16,28 @@ export function rangeMaterial(seed: number, amp: number, freq: number, tone: num
     uniforms: { uS: { value: seed }, uA: { value: amp }, uF: { value: freq }, uT: { value: tone }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, ...DAY },
     vertexShader: /* glsl */ `varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: NOISE + SKY_GLSL + /* glsl */ `uniform float uS,uA,uF,uT,uTime;uniform vec3 uCam;varying vec2 vU;varying vec3 vW;
-      void main(){float x=vU.x*uF;float top=.34+uA*pow(ridge(x,uS),1.25);float y=vU.y;if(y>top)discard;float d=top-y;
+      void main(){float x=vU.x*uF;
+       // the silhouette slopes down to the ground at both sides, so the range ends like a hill, not cut by its panel
+       float taper=smoothstep(0.,.2,vU.x)*smoothstep(1.,.8,vU.x);
+       float top=(.34+uA*pow(ridge(x,uS),1.25))*(.25+.75*taper)-(1.-taper)*.25;float y=vU.y;if(y>top)discard;float d=top-y;
        float wash=exp(-d*12.)*.8+exp(-d*3.5)*.18;float cun=fbm(vec2(x*1.2+uS,y*2.))*.6+fbm(vec2(x*4.,y*5.))*.4;wash*=.55+.8*cun;
        float edge=smoothstep(.012,0.,d)*.85;float dry=step(.76,n2(vec2(x*8.,y*180.)))*smoothstep(0.,.04,d)*smoothstep(.2,.05,d)*.5;
-       float a=clamp(max(wash,edge)-dry,0.,1.);a*=1.-smoothstep(.01,.34,d)*.66;
-       a*=smoothstep(0.,.14,vU.x)*smoothstep(1.,.86,vU.x);
-       float dist=length(vW-uCam);float far=smoothstep(60.,700.,dist);a*=min(1.,uT*1.35)*(1.-far*.4)*smoothstep(14.,60.,dist);
-       a*=1.-fbm(vec2(vW.x*.02+uTime*.01,vW.y*.08))*.35*smoothstep(0.,.15,d);
+       float shade=clamp(max(wash,edge)-dry,0.,1.);
+       float dist=length(vW-uCam);float far=smoothstep(60.,700.,dist);
        // colour in layers, the way the prints stack their ranges: sage and teal close by, deep indigo in the middle
        // distance, pale blue far away; each ridge dark at the top and softening down its slope (bokashi)
        float mid=smoothstep(70.,260.,dist);
        vec3 ridgeC=mix(mix(vec3(.16,.30,.27),vec3(.08,.14,.33),mid),vec3(.42,.5,.66),far);
        vec3 bodyC=mix(mix(vec3(.42,.56,.45),vec3(.32,.42,.62),mid),vec3(.62,.67,.76),far);
        vec3 col=mix(ridgeC,bodyC,smoothstep(.0,.3,d)*.75);
+       // solid ranges: the softening down the slope is a fade into the haze colour, not into transparency, so the
+       // ranges behind (and the sun) never show through
+       vec3 haze=mix(uSkyLow,vec3(.93,.91,.86),.3);
+       float ink=(.42+.58*shade)*min(1.,uT*1.35)*(1.-far*.35);
+       ink*=1.-fbm(vec2(vW.x*.02+uTime*.01,vW.y*.08))*.2*smoothstep(0.,.15,d);
+       col=mix(haze,col,clamp(ink,0.,1.));
        col=mix(col,uSkyLow,far*.45+mid*.1);
+       float a=smoothstep(0.,.003,d)*smoothstep(14.,60.,dist);
        gl_FragColor=vec4(col,a);}`,
   });
 }

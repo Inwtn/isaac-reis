@@ -199,11 +199,18 @@ function Kakejiku({ pi }: { pi: number }) {
   const { camera } = useThree();
   // first a quick scroll (the character straight from the brush font) so it is never blank, then the full ink
   // painting when the frame is still, nearest scroll first
+  // stage: 0 the blank placeholder, 1 the quick scroll, 2 the full painting (never stepped back)
+  const stage = useRef(0), here = useMemo(() => new THREE.Vector3(pos.x, 0, pos.z), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const put = (quick: boolean) => { const s = quick ? 1 : 2; if (stage.current >= s) return; stage.current = s;
+    texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi, quick); texture.needsUpdate = true; gpu.upload(texture); };
   useEffect(() => {
-    const put = (quick: boolean) => { texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi, quick); texture.needsUpdate = true; gpu.upload(texture); };
     paintLater(() => put(true), true);
-    paintLater(() => put(false), false, () => camera.position.distanceTo(new THREE.Vector3(pos.x, 0, pos.z)) - 1000);
+    paintLater(() => put(false), false, () => camera.position.distanceTo(here) - 1000);
   }, [pr, pi, texture]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the queue waits for the fonts, for a still frame and for the hero to leave: a reader who goes straight to a scroll
+  // could reach it still blank. If it is close and still blank, the quick scroll is set right now (a short hitch is
+  // better than a plaque without its name)
+  useFrame(() => { if (stage.current === 0 && camera.position.distanceTo(here) < 140) put(true); });
   const paper = useMemo(() => new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }), [texture]);
   const g = useMemo(() => ({ post: new THREE.BoxGeometry(0.42, 14, 0.42), beam: new THREE.BoxGeometry(7.8, 0.4, 0.5), roof: sweptBeam(9.4, 0.45, 2.2, 0.55), roller: new THREE.CylinderGeometry(0.17, 0.17, 5.8, 16).rotateZ(Math.PI / 2), knob: new THREE.CylinderGeometry(0.26, 0.26, 0.5, 16).rotateZ(Math.PI / 2),
     sheet: (() => { const s = new THREE.PlaneGeometry(5.4, 11.4, 24, 1); const a = s.attributes.position; for (let k = 0; k < a.count; k++) a.setZ(k, Math.cos((a.getX(k) / 2.7) * Math.PI * 0.5) * 0.2); s.computeVertexNormals(); return s; })() }), []);
