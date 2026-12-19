@@ -11,7 +11,7 @@ import { DAY, day, setHour } from '@/lib/daylight';
 import { groundMask, riverGap } from '@/lib/river';
 import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
 import { paintTree } from '@/lib/paintedTrees';
-import { paintLater, gpu } from '@/lib/idle';
+import { paintLater, gpu, setImage } from '@/lib/idle';
 import { paintPagoda, paintHall, paintBamboo, paintSusuki, paintCrane, paintBloom } from '@/lib/paintedScene';
 
 const v = () => new THREE.Vector3();
@@ -203,7 +203,7 @@ function Kakejiku({ pi }: { pi: number }) {
   // stage: 0 the blank placeholder, 1 the quick scroll, 2 the full painting (never stepped back)
   const stage = useRef(0), here = useMemo(() => new THREE.Vector3(pos.x, 0, pos.z), []); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (quick: boolean) => { const s = quick ? 1 : 2; if (stage.current >= s) return; stage.current = s;
-    texture.image = mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi, quick); texture.needsUpdate = true; gpu.upload(texture); };
+    setImage(texture, mountedScroll(pr.kanji, pr.name.en, 11 + pi * 7, pi, quick)); };
   useEffect(() => {
     paintLater(() => put(true), true);
     paintLater(() => put(false), false, () => camera.position.distanceTo(here) - 1000);
@@ -289,7 +289,7 @@ function Ema() {
   const pos = spot(m, side * 22, 0.024, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
   const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []);
   const mats = useMemo(() => stack.map(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, transparent: true, toneMapped: false }); }), []);
-  useEffect(() => mats.forEach((mm, k) => paintLater(() => { (mm.map as THREE.CanvasTexture).image = emaArt(stack[k], 50 + k); mm.map!.needsUpdate = true; gpu.upload(mm.map); })), [mats]);
+  useEffect(() => mats.forEach((mm, k) => paintLater(() => setImage(mm.map!, emaArt(stack[k], 50 + k)))), [mats]);
   const omamori = [PAL.jade, PAL.indigo, PAL.vermilion, PAL.sakura, PAL.gold];
   const refs = useRef<THREE.Object3D[]>([]);
   useFrame(({ clock }) => refs.current.forEach((r, k) => { if (r) r.rotation.z = Math.sin(clock.elapsedTime * 1.1 + k) * 0.05 + film.vel * 0.2; }));
@@ -411,7 +411,7 @@ function Countryside() {
   }, []);
   const refs = useRef<THREE.Mesh[]>([]);
   useEffect(() => data.variants.forEach((v) => paintLater(() => {
-    const art = paintKind(v.k, v.seed); const t = v.m.map!; t.image = art.c; t.needsUpdate = true; gpu.upload(t); v.a = art.a;
+    const art = paintKind(v.k, v.seed); setImage(v.m.map!, art.c); v.a = art.a;
     data.out.forEach((o, i) => { if (o.v === v && refs.current[i]) refs.current[i].scale.x = o.h * v.a * o.sign; });
   }, true)), [data]);
   useFrame(() => refs.current.forEach((m) => m && m.lookAt(camera.position.x, m.position.y, camera.position.z)));

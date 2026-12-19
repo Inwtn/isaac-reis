@@ -9,6 +9,18 @@ import { film, getUI } from './store';
     away, inside the same still moment, instead of on the first frame that shows it (a stall in the middle of a move) */
 export const gpu = { upload: (t: unknown) => { void t; } };
 
+type Tex = { image: unknown; needsUpdate: boolean; dispose: () => void };
+type Img = { width: number; height: number };
+/** put a freshly painted canvas into a texture. WebGL2 gives a texture fixed-size storage the first time it is sent to
+    the GPU: if the blank placeholder (76x160) got there first, the painting (760x1600) can never be copied into it
+    (INVALID_VALUE, silently) and the panel stays blank for good. So when the size changes, the old GPU texture is
+    dropped and a new one of the right size is made. */
+export function setImage(t: Tex, img: Img) {
+  const old = t.image as Img | undefined;
+  if (old && (old.width !== img.width || old.height !== img.height)) t.dispose();
+  t.image = img; t.needsUpdate = true; gpu.upload(t);
+}
+
 type Job = (() => void) & { near?: () => number };
 const first: Job[] = [], rest: Job[] = [];
 // of the waiting jobs, the one whose thing is nearest the camera goes first (jobs without a distance keep their order)
