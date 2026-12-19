@@ -9,35 +9,42 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p*=2.03;a*=.5;}return v;}
 float ridge(float x,float s){float v=0.,a=1.,m=0.,f=1.;for(int i=0;i<5;i++){float r=1.-abs(n2(vec2(x*f+float(i)*13.7,s))*2.-1.);v+=a*r*r;m+=a;a*=.5;f*=2.1;}return v/m;}`;
 
-// a range of mountains painted in one wash: ink pooled at the ridge, falling away into mist
-export function rangeMaterial(seed: number, amp: number, freq: number, tone: number) {
+// a range of real-looking mountains on one panel that turns to face the camera: a craggy ridgeline, rock cut by
+// ridges and eroded gullies (ridged noise), lit by the sun of the hour from the side, forest on the lower slopes,
+// snow on the high ones, and blue haze that thickens with distance (aerial perspective) and pools at the foot
+export function rangeMaterial(seed: number, amp: number, freq: number, tone: number, asp = 3) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uS: { value: seed }, uA: { value: amp }, uF: { value: freq }, uT: { value: tone }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, ...DAY },
-    vertexShader: /* glsl */ `varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: NOISE + SKY_GLSL + /* glsl */ `uniform float uS,uA,uF,uT,uTime;uniform vec3 uCam;varying vec2 vU;varying vec3 vW;
+    transparent: true, depthWrite: true, side: THREE.DoubleSide,
+    uniforms: { uS: { value: seed }, uA: { value: amp }, uF: { value: freq }, uT: { value: tone }, uAsp: { value: asp }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, ...DAY },
+    vertexShader: /* glsl */ `varying vec2 vU;varying vec3 vW;varying vec3 vR;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=normalize(mat3(modelMatrix)*vec3(1.,0.,0.));gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: NOISE + SKY_GLSL + /* glsl */ `uniform float uS,uA,uF,uT,uAsp,uTime;uniform vec3 uCam;varying vec2 vU;varying vec3 vW;varying vec3 vR;
+      float rid(vec2 p){return 1.-abs(n2(p)*2.-1.);}
+      // the rock face: sharp ridges and creases at every scale, plus long gullies running down the slope
+      float H(vec2 p){float h=0.,a=.5,f=1.;for(int i=0;i<4;i++){float r=rid(p*f+float(i)*7.3);h+=a*r*r;f*=2.17;a*=.5;}
+        return h+.22*rid(vec2(p.x*6.,p.y*1.3+p.x*.7));}
       void main(){float x=vU.x*uF;
        // the silhouette slopes down to the ground at both sides, so the range ends like a hill, not cut by its panel
        float taper=smoothstep(0.,.2,vU.x)*smoothstep(1.,.8,vU.x);
-       float top=(.34+uA*pow(ridge(x,uS),1.25))*(.25+.75*taper)-(1.-taper)*.25;float y=vU.y;if(y>top)discard;float d=top-y;
-       float wash=exp(-d*12.)*.8+exp(-d*3.5)*.18;float cun=fbm(vec2(x*1.2+uS,y*2.))*.6+fbm(vec2(x*4.,y*5.))*.4;wash*=.55+.8*cun;
-       float edge=smoothstep(.012,0.,d)*.85;float dry=step(.76,n2(vec2(x*8.,y*180.)))*smoothstep(0.,.04,d)*smoothstep(.2,.05,d)*.5;
-       float shade=clamp(max(wash,edge)-dry,0.,1.);
-       float dist=length(vW-uCam);float far=smoothstep(60.,700.,dist);
-       // colour in layers, the way the prints stack their ranges: sage and teal close by, deep indigo in the middle
-       // distance, pale blue far away; each ridge dark at the top and softening down its slope (bokashi)
-       float mid=smoothstep(70.,260.,dist);
-       vec3 ridgeC=mix(mix(vec3(.16,.30,.27),vec3(.08,.14,.33),mid),vec3(.42,.5,.66),far);
-       vec3 bodyC=mix(mix(vec3(.42,.56,.45),vec3(.32,.42,.62),mid),vec3(.62,.67,.76),far);
-       vec3 col=mix(ridgeC,bodyC,smoothstep(.0,.3,d)*.75);
-       // solid ranges: the softening down the slope is a fade into the haze colour, not into transparency, so the
-       // ranges behind (and the sun) never show through
-       vec3 haze=mix(uSkyLow,vec3(.93,.91,.86),.3);
-       float ink=(.42+.58*shade)*min(1.,uT*1.35)*(1.-far*.35);
-       ink*=1.-fbm(vec2(vW.x*.02+uTime*.01,vW.y*.08))*.2*smoothstep(0.,.15,d);
-       col=mix(haze,col,clamp(ink,0.,1.));
-       col=mix(col,uSkyLow,far*.45+mid*.1);
-       float a=smoothstep(0.,.003,d)*smoothstep(14.,60.,dist);
+       float top=(.34+uA*pow(ridge(x,uS),1.25))*(.25+.75*taper)-(1.-taper)*.25+(n2(vec2(x*38.,uS))-.5)*.012;
+       float y=vU.y;if(y>top||vW.y<-1.6)discard;float d=top-y,rel=clamp(y/max(top,.05),0.,1.);
+       vec2 P=vec2(vU.x*uAsp,y)*3.2+vec2(uS*1.7,uS);
+       // a normal from the rock height field, lit by the sun (or moon) of the hour from the side it stands on
+       float e=.006,h0=H(P);vec3 n=normalize(vec3(-(H(P+vec2(e,0.))-h0)/e*.13,-(H(P+vec2(0.,e))-h0)/e*.13+.2,1.));
+       vec3 L=normalize(vec3(dot(uSunDir,vR)*1.4,max(uSunDir.y,.2)+.35,.55));
+       float diff=max(0.,dot(n,L)),slope=1.-n.z;
+       // rock, forest below the tree line, snow above the snow line (higher on the paler, lower ranges)
+       vec3 rock=mix(vec3(.26,.27,.30),vec3(.45,.40,.34),n2(P*3.1))*(.82+.36*fbm(vec2(P.x*2.,P.y*9.)));
+       float tree=smoothstep(.52,.3,rel+(n2(P*5.)-.5)*.25)*smoothstep(.9,.45,slope);
+       vec3 col=mix(rock,vec3(.16,.24,.15)*(.75+.5*n2(P*14.)),tree*.95);
+       float snow=smoothstep(.1,.03,d+(fbm(P*4.)-.5)*.08)*smoothstep(.45,.6,top)*smoothstep(.85,.4,slope)*step(.6,uT); // only the high peaks
+       col=mix(col,vec3(.94,.95,.98),snow);
+       col*=.38+.78*diff;col=mix(col*vec3(.8,.86,1.04),col,smoothstep(.0,.5,diff)); // blue in the shadows
+       // aerial perspective: far ranges melt into the haze of the hour, and mist gathers at every foot
+       float dist=length(vW-uCam);float far=smoothstep(350.,1000.,dist);
+       vec3 haze=mix(uSkyLow,uSkyMid,.35);
+       col=mix(col,haze,far*.38);
+       col=mix(col,haze,smoothstep(.22,.0,y)*.5);
+       float a=clamp(d/max(fwidth(d),1e-4),0.,1.);
        gl_FragColor=vec4(col,a);}`,
   });
 }

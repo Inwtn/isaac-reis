@@ -117,11 +117,12 @@ function Mountains() {
   const items = useMemo(() => {
     let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const out: { m: THREE.ShaderMaterial; pos: THREE.Vector3; sc: THREE.Vector3 }[] = [];
-    for (let i = 0; i < 90; i++) {
-      const a = r() * Math.PI * 2, band = r(); const outside = band < 0.72;
-      const rad = outside ? 320 + r() * 380 : 30 + r() * 120;
-      const w = outside ? 240 + r() * 300 : 90 + r() * 80, h = outside ? 100 + r() * 80 : 38 + r() * 22;
-      out.push({ m: rangeMaterial(r() * 90, 0.3 + r() * 0.28, 2 + r() * 2.6, outside ? 0.5 + r() * 0.35 : 0.6 + r() * 0.3), pos: new THREE.Vector3(Math.cos(a) * rad, -h * 0.34 - 3 + r() * 4, Math.sin(a) * rad), sc: new THREE.Vector3(w, h, 1) });
+    // all of them out on the horizon, beyond the camera's loop (radius 180-280): ranges set inside the valley stood
+    // right beside the path and covered the view
+    for (let i = 0; i < 70; i++) {
+      const a = r() * Math.PI * 2, rad = 500 + r() * 360; // the panels turn to face the camera: far enough out that their ends never swing near it
+      const w = 380 + r() * 420, h = 170 + r() * 170; // bigger, as they stand further out
+      out.push({ m: rangeMaterial(r() * 90, 0.3 + r() * 0.28, 2 + r() * 2.6, 0.45 + r() * 0.45, w / h), pos: new THREE.Vector3(Math.cos(a) * rad, -h * 0.3 - 3 + r() * 4, Math.sin(a) * rad), sc: new THREE.Vector3(w, h, 1) });
     }
     return out;
   }, []);
@@ -138,7 +139,7 @@ function Mountains() {
     prefs.current.forEach((m) => m && m.lookAt(c.x, m.position.y, c.z)); mrefs.current.forEach((m) => m && m.lookAt(c.x, m.position.y, c.z)); mist.uniforms.uT.value = clock.elapsedTime;
   });
   return <group>
-    {items.map((it, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} geometry={geo} material={it.m} position={it.pos} scale={it.sc} renderOrder={-2} />)}
+    {items.map((it, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} geometry={geo} material={it.m} position={it.pos} scale={it.sc} renderOrder={-9} />)}
     {mists.map((p, i) => <mesh key={'m' + i} ref={(e) => { if (e) mrefs.current[i] = e; }} material={mist} position={p} scale={[160, 24, 1]} renderOrder={-1}><planeGeometry args={[1, 1]} /></mesh>)}
   </group>;
 }
