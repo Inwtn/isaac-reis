@@ -58,7 +58,6 @@ export type Go = (i: number) => void;
 const PRE = 0.2;
 const toScroll = (u: number) => PRE + u * (1 - PRE);         // camera position -> scroll fraction
 const wrap = (x: number) => ((x % 1) + 1) % 1;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export default function Film() {
   const track = useRef<HTMLDivElement>(null);
@@ -86,27 +85,6 @@ export default function Film() {
     gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0);
 
     const reel = gsap.fromTo('.reel i', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { trigger: track.current, start: 0, end: () => lenis.limit, scrub: true } });
-
-    // after the reader stops, settle on a composed frame: the next shot if they pushed past the middle, else this one
-    let lastMove = 0, dir = 1;
-    lenis.on('scroll', (l: Lenis) => { if (snapping.current) return; if (Math.abs(l.velocity) > 0.05) { lastMove = performance.now(); dir = Math.sign(l.velocity) || dir; } });
-    const settle = () => {
-      if ((window as unknown as { __nosnap?: boolean }).__nosnap || snapping.current || !lenis.limit || performance.now() - lastMove < 180 || Math.abs(lenis.velocity) > 0.3 || lenis.isStopped) return;
-      const f = wrap(lenis.animatedScroll / lenis.limit);
-      if (f < PRE) return; // inside the brush prelude the reader holds the brush: no snapping
-      const u = (f - PRE) / (1 - PRE); const i = shots.findIndex((s) => u >= s.a && u < s.b); if (i < 0) return;
-      const m = shotMid(i); let target = m;
-      if (Math.abs(u - m) > 0.004) target = dir > 0 ? (u > m ? shotMid((i + 1) % shots.length) + (i + 1 >= shots.length ? 1 : 0) : m) : (u < m ? (i === 0 ? -1 : shotMid(i - 1)) : m);
-      if (target === -1) { snapTo(PRE * 0.999, f); return; }
-      if (Math.abs(target - u) < 0.0015) return;
-      snapTo(toScroll(target), f);
-    };
-    const snapTo = (to: number, f: number) => {
-      let d = to - f; if (d > 0.5) d -= 1; if (d < -0.5) d += 1;
-      snapping.current = true;
-      lenis.scrollTo(lenis.animatedScroll + d * lenis.limit, { duration: Math.min(2.6, 1.1 + Math.abs(d) * 16), easing: ease, onComplete: () => { snapping.current = false; } });
-      setTimeout(() => { snapping.current = false; }, 3000);
-    };
 
     // the camera and the brush follow the scroll with a little lag, like a dolly on rails
     let last = performance.now(), loopBase = 0, written = false, prevRaw = 0;
@@ -139,7 +117,6 @@ export default function Film() {
         if (shot !== getUI().shot) setUI({ shot });
       }
       film.vel += ((lenis.velocity || 0) / 80 - film.vel) * (1 - Math.exp(-dt * 5)); film.vel = Math.max(-1, Math.min(1, film.vel));
-      settle();
       const ink = inkRef.current; if (ink) { ink.nameOn = false; ink.dis = tune.smoke; ink.frame(now); }
     };
     void loopBase;

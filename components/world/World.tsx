@@ -21,7 +21,7 @@ const sideOf = (i: number) => (shots[i].side === 'l' ? 1 : -1); // text on the l
 /* where each shot's subject stands; the camera turns toward it as it passes */
 export const subjects: THREE.Vector3[] = shots.map((s, i) => {
   const m = shotMid(i);
-  if (s.id === 'gate') return at(m + 0.012).setY(6);
+  if (s.id === 'gate') return at(m + 0.024).setY(6); // far enough ahead that the whole torii fits a level view
   if (s.id === 'process') return spot(m, sideOf(i) * 16, 0.014, 1.5);
   if (s.id === 'contact') return at(m + 0.05).add(tangent(m).multiplyScalar(560)).setY(60);
   if (s.id === 'open' || s.id === 'about') return at(m + 0.03).add(right(m).multiplyScalar(sideOf(i) * 40)).setY(14);
@@ -34,17 +34,20 @@ function Rig() {
   const { camera, size } = useThree();
   const p = useMemo(v, []), ah = useMemo(v, []), lk = useMemo(v, []), sm = useMemo(v, []);
   const roll = useRef(0);
-  const rgt = useMemo(v, []);
+  const rgt = useMemo(v, []), sub = useMemo(v, []);
   useFrame((_, dt) => {
     const cam = camera as THREE.PerspectiveCamera, u = film.u;
     timeline.onU?.(u);
-    at(u, p); at(u + 0.014, ah);
+    // the gaze runs along the path ahead, always at eye height: no nodding up at a gate or down at the ground
+    at(u, p); at(u + 0.02, ah); ah.y = p.y + tune.camHeight - 0.5;
     let best = 0, w = 0;
     shots.forEach((s, i) => { const m = shotMid(i), half = (s.b - s.a) / 2; const d = Math.abs(((u - m + 1.5) % 1) - 0.5) / half; const k = Math.max(0, 1 - d * d); if (k > w) { w = k; best = i; } });
     // only turn toward a subject that is still ahead; as the camera reaches and passes it (the gate), let go smoothly
     const tg = tangent(u), toS = subjects[best].clone().sub(p); const dist = toS.length(); toS.normalize();
     const ahead = Math.max(0, Math.min(1, (toS.dot(tg) - 0.25) / 0.45)) * Math.min(1, dist / 18);
-    lk.copy(ah).lerp(subjects[best], w * tune.lookPull * ahead);
+    // it turns toward the shot's subject only sideways (the subject's height is ignored), and only partly
+    sub.set(subjects[best].x, ah.y, subjects[best].z);
+    lk.copy(ah).lerp(sub, w * tune.lookPull * ahead);
     sm.lerp(lk, 1 - Math.exp(-dt * tune.lookLag));
     right(u, rgt);
     cam.position.set(p.x + film.mx * tune.camSway + rgt.x * tune.offX, p.y + tune.camHeight + tune.offY - film.my * 1.2, p.z + rgt.z * tune.offX);
@@ -173,7 +176,7 @@ function sweptBeam(len: number, h: number, d: number, lift: number) {
 
 /* ---------- the gate: vermilion torii with a black swept kasagi, two oni masks keep watch ---------- */
 function Torii() {
-  const i = idx('gate'), u = shotMid(i) + 0.012, p = at(u), ry = facing(u);
+  const i = idx('gate'), u = shotMid(i) + 0.024, p = at(u), ry = facing(u);
   const red = useMemo(() => toon(PAL.vermilion), []), black = useMemo(() => toon('#17130f'), []), gold = useMemo(() => toon(PAL.gold), []);
   const g = useMemo(() => ({ post: new THREE.CylinderGeometry(0.5, 0.6, 12, 28), kasagi: sweptBeam(19, 0.85, 1.6, 1.3), shimaki: new THREE.BoxGeometry(16.2, 0.7, 1.25), nuki: new THREE.BoxGeometry(15, 0.6, 0.75), gakuzuka: new THREE.BoxGeometry(0.6, 1.6, 0.6), base: new THREE.CylinderGeometry(0.85, 0.95, 1.6, 28), kusabi: new THREE.BoxGeometry(0.3, 0.8, 0.95) }), []);
   const plaque = useMemo(() => { const c = document.createElement('canvas'); c.width = 128; c.height = 200; const x = c.getContext('2d')!; x.fillStyle = '#17130f'; x.fillRect(0, 0, 128, 200); x.strokeStyle = PAL.gold; x.lineWidth = 8; x.strokeRect(6, 6, 116, 188);

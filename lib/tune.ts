@@ -5,7 +5,7 @@
    The panels are dev tools: they are only loaded when their query flag is in the URL. */
 export const tune = {
   // camera
-  camHeight: 1.2, camSway: 2.2, lookPull: 0.62, lookLag: 3.2, fovDesk: 44, fovPhone: 62, roll: 0.06,
+  camHeight: 1.2, camSway: 2.2, lookPull: 0.45, lookLag: 3.2, fovDesk: 44, fovPhone: 62, roll: 0.06,
   // keyframed per position by Theatre (0 = no change)
   offX: 0, offY: 0, offZ: 0, fovAdd: 0, dutch: 0,
   // atmosphere
