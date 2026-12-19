@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { EffectComposer, Noise, Vignette } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
@@ -20,7 +20,8 @@ import { Index } from './ui/Index';
 import { DragonHero } from './hero/DragonHero';
 import { DevTools } from './dev/DevTools';
 import { tune, flag } from '@/lib/tune';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import { PerformanceMonitor } from '@react-three/drei';
 import dynamicImport from 'next/dynamic';
 const Perf = dynamicImport(() => import('r3f-perf').then((m) => m.Perf), { ssr: false });
 
@@ -30,6 +31,22 @@ function PostTune({ vig, noise }: { vig: { current: unknown }; noise: { current:
     const v = vig.current as { darkness?: number } | null; if (v && v.darkness !== tune.vignette) v.darkness = tune.vignette;
     const n = noise.current as { blendMode?: { opacity: { value: number } } } | null; if (n?.blendMode) n.blendMode.opacity.value = tune.grain;
   });
+  return null;
+}
+/* While the loader or the opaque hero print covers the world, the world does not render at all (it was drawing every
+   frame behind the dragon, the heaviest GPU work of the opening, for nothing). One frame every 2 s keeps its buffers
+   on the GPU, so the take-off cut, which turns it back on under the ink, does not stall. */
+function Veil() {
+  const setFrameloop = useThree((s) => s.setFrameloop), invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    let on: boolean | null = null, n = 0;
+    const id = setInterval(() => {
+      const want = !film.veiled;
+      if (want !== on) { on = want; setFrameloop(want ? 'always' : 'demand'); }
+      if (!want && n++ % 20 === 0) invalidate();
+    }, 100);
+    return () => clearInterval(id);
+  }, [setFrameloop, invalidate]);
   return null;
 }
 import { Calligraphy } from './ui/Calligraphy';
@@ -53,6 +70,8 @@ export default function Film() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const vigRef = useRef<any>(null), noiseRef = useRef<any>(null);
   const perf = typeof window !== 'undefined' && flag('perf');
+  // resolution follows the machine: a slow GPU (a 4K screen, a laptop on battery) drops to 1x instead of choking
+  const [dpr, setDpr] = useState(() => Math.min(1.5, window.devicePixelRatio || 1));
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -177,7 +196,9 @@ export default function Film() {
 
   return <>
     <div className="stage" aria-hidden="true">
-      <Canvas dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }} camera={{ fov: 44, near: 0.5, far: 2400, position: [0, 4, 0] }} flat>
+      <Canvas dpr={dpr} gl={{ antialias: true, powerPreference: 'high-performance' }} camera={{ fov: 44, near: 0.5, far: 2400, position: [0, 4, 0] }} flat>
+        <PerformanceMonitor bounds={() => [40, 58]} flipflops={3} onDecline={() => setDpr(1)} onIncline={() => setDpr(Math.min(1.5, window.devicePixelRatio || 1))} onFallback={() => setDpr(1)} />
+        <Veil />
         <World />
         <PostTune vig={vigRef} noise={noiseRef} />
         {perf && <Perf position="top-left" minimal style={{ top: "10vh", left: 8 }} />}

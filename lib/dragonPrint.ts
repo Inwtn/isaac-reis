@@ -73,24 +73,29 @@ void main(){
   vec2 qb = q - db - uPar * (5. + 14. * dep);
   vec3 bg = texture(uPlate, qb / IMG).rgb;
   // where the dragon tore itself off the paper, sumi ink bleeds in, then floods the print
-  float hole = textureLod(uMap, q / IMG, 3.).r;
-  float field = hole * .62 + fbm(q * .005 + vec2(T * .02, 0.)) * .5;
-  float th = 1.2 - 1.55 * fl;
-  float cov = smoothstep(th, th + .14, field) * step(.001, fl);
-  vec3 sumi = vec3(.085, .078, .072) + .05 * fbm(q * .02);
-  bg = mix(bg, sumi, cov);
-  bg *= 1. - .35 * (smoothstep(th - .05, th + .02, field) - smoothstep(th + .02, th + .1, field)) * step(.001, fl);
+  // (only once it lifts off: while the print idles, which is most of the time, the two fbm noises are skipped)
+  if (fl > .001) {
+    float hole = textureLod(uMap, q / IMG, 3.).r;
+    float field = hole * .62 + fbm(q * .005 + vec2(T * .02, 0.)) * .5;
+    float th = 1.2 - 1.55 * fl;
+    float cov = smoothstep(th, th + .14, field);
+    vec3 sumi = vec3(.085, .078, .072) + .05 * fbm(q * .02);
+    bg = mix(bg, sumi, cov);
+    bg *= 1. - .35 * (smoothstep(th - .05, th + .02, field) - smoothstep(th + .02, th + .1, field));
+  }
 
   // the dragon, with a little radial blur while it rushes in
   vec3 dr = vec3(0.); float a = 0.;
   float blur = fl * (1. - fl) * 4.;
+  int taps = blur > .001 ? 5 : 1; // at rest there is no blur: one tap instead of five
   for (int k = 0; k < 5; k++) {
+    if (k >= taps) break;
     float f = 1. - float(k) * .018 * blur;
     vec2 qk = (qd - C) * f + C;
     float ins = step(0., qk.x) * step(0., qk.y) * step(qk.x, IMG.x) * step(qk.y, IMG.y);
     dr += texture(uSrc, qk / IMG).rgb; a += texture(uMap, qk / IMG).r * ins;
   }
-  dr /= 5.; a /= 5.;
+  dr /= float(taps); a /= float(taps);
   // once it lifts off, it leaves its paper behind: only the inked body travels
   float inked = smoothstep(.07, .2, length(dr - vec3(.92, .84, .71)));
   a *= mix(1., inked, smoothstep(.02, .2, fl));

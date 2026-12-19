@@ -49,13 +49,17 @@ export function groundMask() {
   const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, S, S);
   x.globalCompositeOperation = 'lighter'; x.lineCap = 'round'; x.lineJoin = 'round';
   const P = (px: number, pz: number): [number, number] => [(px + EXTENT) * k, (pz + EXTENT) * k];
-  // the river, one short stroke per sample so its width can change; drawn soft so the banks feather
-  x.filter = 'blur(2px)'; x.strokeStyle = 'rgb(255,0,0)';
-  for (let i = 0; i < N; i++) { const a = river[i], b = river[(i + 1) % N]; x.lineWidth = (a.w + b.w) * k; x.beginPath(); x.moveTo(...P(a.x, a.z)); x.lineTo(...P(b.x, b.z)); x.stroke(); }
-  // the path: the camera's own track, about 4 units wide
+  // the river, one short stroke per sample so its width can change. The strokes are drawn sharp and the banks are
+  // feathered afterwards with ONE blur of the finished layer: a canvas filter set while stroking re-blurs the whole
+  // canvas for every stroke (720 of them took ~2 s on the main thread and froze the opening)
+  const w = document.createElement('canvas'); w.width = w.height = S; const wx = w.getContext('2d')!;
+  wx.lineCap = 'round'; wx.lineJoin = 'round'; wx.strokeStyle = 'rgb(255,0,0)';
+  for (let i = 0; i < N; i++) { const a = river[i], b = river[(i + 1) % N]; wx.lineWidth = (a.w + b.w) * k; wx.beginPath(); wx.moveTo(...P(a.x, a.z)); wx.lineTo(...P(b.x, b.z)); wx.stroke(); }
+  x.filter = 'blur(2px)'; x.drawImage(w, 0, 0);
+  // the path: the camera's own track, about 4 units wide (one stroke, so its own blur costs one pass)
   x.filter = 'blur(1px)'; x.strokeStyle = 'rgb(0,255,0)'; x.lineWidth = 4.2 * k; x.beginPath();
   for (let i = 0; i <= N; i++) { const p = at(i / N); const [px, pz] = P(p.x, p.z); if (i) x.lineTo(px, pz); else x.moveTo(px, pz); }
-  x.stroke(); x.filter = 'none';
+  x.stroke(); x.filter = 'none'; w.width = w.height = 0;
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8;
   return t;
 }

@@ -35,6 +35,8 @@ export function DragonHero({ cover, reveal }: { cover: () => boolean; reveal: ()
         tm = window.setTimeout(() => { gone = true; leaving = false; reveal(); }, inked ? 700 : 0);
       }
       const shown = getUI().shot === 0 && !gone;
+      // the opaque print hides the world: the world stops rendering until the take-off cut starts (see Veil in Film)
+      film.veiled = shown && !leaving && !!dp?.ready;
       c.style.opacity = shown ? '1' : '0';
       document.documentElement.classList.toggle('hero-on', getUI().ready && shown);
       if (!dp || document.hidden || !getUI().ready || !shown) { if (dp) dp.last = now; return; }
@@ -45,7 +47,7 @@ export function DragonHero({ cover, reveal }: { cover: () => boolean; reveal: ()
   }, []);
   // without WebGL2 the print stays still and simply fades
   useEffect(() => {
-    if (!still) return; let raf = 0;
+    if (!still) return; let raf = 0; film.veiled = false;
     const loop = () => { raf = requestAnimationFrame(loop); const f = fadeOf(film.write);
       if (img.current) img.current.style.opacity = f < LEAVE ? '1' : '0';
       document.documentElement.classList.toggle('hero-on', getUI().ready && getUI().shot === 0 && f < LEAVE); };

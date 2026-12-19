@@ -70,7 +70,7 @@ export class Ink {
   dbl(w, h) { let a = this.fbo(w, h), b = this.fbo(w, h); return { tx: a.tx, get r() { return a; }, get wr() { return b; }, swap() { [a, b] = [b, a]; } }; }
   resize() { const narrow = innerWidth <= 820, d = Math.min(devicePixelRatio || 1, narrow ? 1.5 : 1.25);
     this.cv.width = Math.round(innerWidth * d); this.cv.height = Math.round(innerHeight * d);
-    const asp = this.cv.width / this.cv.height, s = narrow ? 96 : 128, dd = narrow ? 512 : 1024;
+    const asp = this.cv.width / this.cv.height, s = narrow ? 96 : 128, dd = narrow ? 512 : 768; // dye: 768 rows look the same as 1024 for soft smoke and cost ~45% less
     const [SW, SH, DW, DH] = asp > 1 ? [Math.round(s * asp), s, Math.round(dd * asp), dd] : [s, Math.round(s / asp), dd, Math.round(dd / asp)];
     this.vel = this.dbl(SW, SH); this.dye = this.dbl(DW, DH); this.dv = this.fbo(SW, SH); this.cu = this.fbo(SW, SH); this.pre = this.dbl(SW, SH); }
   bind(t, u) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t.t); return u; }

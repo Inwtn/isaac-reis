@@ -3,7 +3,7 @@
    painted once, not twice), then run one job at a time in the browser's idle time, so opening never freezes.
    A job can take 50-500 ms, which is a visible hitch in a moving frame: while the reader is scrolling (and for a
    moment after) the queue waits, and only paints when the frame is still. */
-import { film } from './store';
+import { film, getUI } from './store';
 
 /** the renderer hooks itself in here (see Warmup in World.tsx): a freshly painted texture is sent to the GPU right
     away, inside the same still moment, instead of on the first frame that shows it (a stall in the middle of a move) */
@@ -23,7 +23,9 @@ const idle = (fn: () => void) => {
 
 function pump() {
   if (!first.length && !rest.length) { running = false; return; }
-  const wait = film.moved + STILL - performance.now();
+  // the hero print animates without a pause: a 250 ms painting would make the dragon stutter, so after the click the
+  // queue also waits while the print is on screen (before the click it paints freely, behind the loader)
+  const wait = Math.max(film.moved + STILL - performance.now(), getUI().ready && film.veiled ? 300 : 0);
   if (wait > 0) { setTimeout(() => idle(pump), wait + 10); return; }
   const job = first.length ? take(first) : take(rest);
   try { job(); } finally { idle(pump); }
@@ -32,6 +34,8 @@ function pump() {
 /** how many `soon` jobs are still waiting: the loader holds its click until the scrolls are painted */
 let soonSeen = 0;
 export const soonLeft = () => (soonSeen ? first.length : Infinity); // nothing queued yet: the scrolls have not mounted
+/** every job still waiting (the loader holds a little longer so the heavy paintings land behind it, not on the dragon) */
+export const jobsLeft = () => (soonSeen ? first.length + rest.length : Infinity);
 
 /** run `job` later, after the fonts are in, one job per still, idle slice; `soon` jobs (seen first) go before the rest */
 export function paintLater(job: () => void, soon = false, near?: () => number) {

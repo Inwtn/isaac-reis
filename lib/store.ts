@@ -10,6 +10,7 @@ export const film = {
   narrow: false,
   write: 0,      // the brush prelude, 0..1
   moved: 0,      // when the scroll last moved (performance.now()), so heavy work can wait for a still moment
+  veiled: true,  // the 3D world is hidden (loader, hero print on top): it does not need to render, and heavy work must not stall the print
 };
 
 // where the calligraphy brush is (screen px), written by the prelude, read by the 3D brush
