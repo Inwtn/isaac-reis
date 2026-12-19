@@ -75,6 +75,9 @@ export default function Film() {
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
+    // the film always starts at the dragon: the browser must not put the scroll back where the last visit left it
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
     film.narrow = innerWidth <= 820;
     const lenis = new Lenis({ infinite: true, syncTouch: true, lerp: 0.08, wheelMultiplier: 0.75, touchMultiplier: 1.3 });
     lenisRef.current = lenis;

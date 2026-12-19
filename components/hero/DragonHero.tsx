@@ -18,7 +18,8 @@ export function DragonHero({ cover, reveal }: { cover: () => boolean; reveal: ()
   useEffect(() => {
     const c = cv.current!; let dp: DragonPrint | null = null;
     const mq = matchMedia('(prefers-reduced-motion: reduce)');
-    try { dp = new DragonPrint(c, { reduced: mq.matches, base: 'hero/' }); } catch { setStill(true); return; }
+    try { dp = new DragonPrint(c, { reduced: mq.matches, base: 'hero/' }); } catch { film.heroReady = true; setStill(true); return; }
+    c.addEventListener('printready', () => { film.heroReady = true; }, { once: true });
     const onMq = () => { if (dp) { dp.reduced = mq.matches; dp.time = 0; dp.par = [0, 0]; dp.want = [0, 0]; dp.dirty = true; } };
     mq.addEventListener('change', onMq);
     const fit = () => dp?.resize(innerWidth, innerHeight); fit();
