@@ -60,6 +60,9 @@ const toScroll = (u: number) => PRE + u * (1 - PRE);         // camera position 
 const wrap = (x: number) => ((x % 1) + 1) % 1;
 
 export default function Film() {
+  // resolution follows the machine: it starts modest and PerformanceMonitor lowers it (down to 0.7) or raises it as the frame rate allows
+  const maxDpr = typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+  const [dpr, setDpr] = useState(() => Math.min(maxDpr, 1.25));
   const track = useRef<HTMLDivElement>(null);
   const inkCv = useRef<HTMLCanvasElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
@@ -70,7 +73,6 @@ export default function Film() {
   const vigRef = useRef<any>(null), noiseRef = useRef<any>(null);
   const perf = typeof window !== 'undefined' && flag('perf');
   // resolution follows the machine: a slow GPU (a 4K screen, a laptop on battery) drops to 1x instead of choking
-  const [dpr, setDpr] = useState(() => Math.min(1.5, window.devicePixelRatio || 1));
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -176,8 +178,9 @@ export default function Film() {
 
   return <>
     <div className="stage" aria-hidden="true">
-      <Canvas dpr={dpr} gl={{ antialias: true, powerPreference: 'high-performance' }} camera={{ fov: 44, near: 0.5, far: 2400, position: [0, 4, 0] }} flat>
-        <PerformanceMonitor bounds={() => [40, 58]} flipflops={3} onDecline={() => setDpr(1)} onIncline={() => setDpr(Math.min(1.5, window.devicePixelRatio || 1))} onFallback={() => setDpr(1)} />
+      <Canvas dpr={dpr} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }} camera={{ fov: 44, near: 0.5, far: 2400, position: [0, 4, 0] }} flat>
+        {/* while veiled the world draws one frame every 2 s: those are not a frame rate, so they do not move the resolution */}
+        <PerformanceMonitor bounds={() => [45, 58]} flipflops={4} onChange={({ factor }) => { if (!film.veiled) setDpr(Math.round((0.7 + (maxDpr - 0.7) * factor) * 20) / 20); }} onFallback={() => setDpr(Math.min(maxDpr, 1))} />
         <Veil />
         <World />
         <PostTune vig={vigRef} noise={noiseRef} />

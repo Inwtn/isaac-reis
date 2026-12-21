@@ -3,6 +3,7 @@
 Files
 - `public/hero/print.jpg`   the original print (put a new one here via the script below)
 - `public/hero/plate.jpg`   same print with the dragon painted out (inpainting), shown only in the few px the dragon uncovers
+- `public/hero/print.webp`, `plate.webp`  what the page actually loads (WebP, q88). After replacing a JPG, regenerate: `node -e "const s=require('sharp');for(const n of ['print','plate'])s('public/hero/'+n+'.jpg').webp({quality:88}).toFile('public/hero/'+n+'.webp')"`
 - `public/hero/map.png`     R dragon alpha, G whiskers/mane weight, B water weight
 - `public/hero/aux-map.png`     R cloud region, G depth for parallax, B position along the spine (0 head, 1 tail)
 - `lib/dragonPrint.ts`      WebGL2 renderer (one fragment shader, no three.js), framework-free

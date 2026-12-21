@@ -45,7 +45,7 @@ const FS = {
 export class Ink {
   ok = false; gl; P = {}; quad; vel; dye; dv; cu; pre; dis = 0.44; clearUntil = 0; clearLen = 1; clearTo = 0.01; cov = null; last = 0; raf = 0; alive = true;
   ptr = { x: 0.5, y: 0.5, px: 0.5, py: 0.5, moved: false };
-  nameTex = null; nameA = 0; nameP = 0; nameOn = false; namePts: number[][] = []; lastStir = 0; churnUntil = 0;
+  nameTex = null; nameA = 0; nameP = 0; nameOn = false; namePts: number[][] = []; lastStir = 0; churnUntil = 0; busy = 0; asleep = false; faded = false;
   constructor(public cv: HTMLCanvasElement) {
     const gl = cv.getContext('webgl2', { alpha: true, depth: false, stencil: false, antialias: false, premultipliedAlpha: false });
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) return;
@@ -77,7 +77,7 @@ export class Ink {
   draw(tg) { const gl = this.gl; if (tg) { gl.viewport(0, 0, tg.w, tg.h); gl.bindFramebuffer(gl.FRAMEBUFFER, tg.f); } else { gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.bindFramebuffer(gl.FRAMEBUFFER, null); } gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   use(n, tx) { const q = this.P[n]; this.gl.useProgram(q.p); if (q.u.tx) this.gl.uniform2f(q.u.tx, tx[0], tx[1]); return q.u; }
   get asp() { return this.cv.width / this.cv.height; }
-  splat(x, y, dx, dy, ink = 0, r = 0.035) { if (!this.ok) return; const gl = this.gl;
+  splat(x, y, dx, dy, ink = 0, r = 0.035) { if (!this.ok) return; const gl = this.gl; this.busy = performance.now();
     let u = this.use('splat', this.vel.tx); gl.uniform1i(u.uT, this.bind(this.vel.r, 0)); gl.uniform1f(u.asp, this.asp); gl.uniform2f(u.pt, x, y); gl.uniform3f(u.col, dx, dy, 0); gl.uniform1f(u.rad, r / 100); this.draw(this.vel.wr); this.vel.swap();
     if (ink) { u = this.use('splat', this.dye.tx); gl.uniform1i(u.uT, this.bind(this.dye.r, 0)); gl.uniform1f(u.asp, this.asp); gl.uniform2f(u.pt, x, y); gl.uniform3f(u.col, ink, 0, 0); gl.uniform1f(u.rad, r / 100); this.draw(this.dye.wr); this.dye.swap(); } }
   burst(x, y, big = 2.2) { this.splat(x, y, 0, 0, big, 0.06); for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; this.splat(x + Math.cos(a) * 0.01, y + Math.sin(a) * 0.01, Math.cos(a) * 900, Math.sin(a) * 900, 0, 0.02); } }
@@ -109,7 +109,15 @@ export class Ink {
     u = this.use('grad', this.vel.tx); gl.uniform1i(u.uP, this.bind(this.pre.r, 0)); gl.uniform1i(u.uV, this.bind(this.vel.r, 1)); this.draw(this.vel.wr); this.vel.swap();
     u = this.use('adv', this.vel.tx); gl.uniform2f(u.stx, this.vel.tx[0], this.vel.tx[1]); gl.uniform1i(u.uV, this.bind(this.vel.r, 0)); gl.uniform1i(u.uS, this.bind(this.vel.r, 0)); gl.uniform1f(u.dt, dt); gl.uniform1f(u.dis, 0.35); this.draw(this.vel.wr); this.vel.swap();
     u = this.use('adv', this.dye.tx); gl.uniform2f(u.stx, this.vel.tx[0], this.vel.tx[1]); gl.uniform1i(u.uV, this.bind(this.vel.r, 0)); gl.uniform1i(u.uS, this.bind(this.dye.r, 1)); gl.uniform1f(u.dt, dt); gl.uniform1f(u.dis, this.dis); this.draw(this.dye.wr); this.dye.swap(); }
-  frame(now) { if (!this.ok) return; const dtw = Math.min((now - (this.last || now)) / 1000, 1), dt = Math.min(dtw, 1 / 30); this.last = now; const gl = this.gl;
+  frame(now) { if (!this.ok) return;
+    // nothing has stirred the ink for a while: let what is left soak away, then stop simulating and drawing until it is stirred again
+    if (this.cov || now < this.churnUntil || this.nameOn || this.nameA > 0.01 || this.ptr.moved) this.busy = now;
+    if (now - this.busy > 3500) {
+      if (!this.faded) { this.faded = true; this.wash(900, 0.002); }
+      else if (now >= this.clearUntil && !this.asleep) { this.fill(0); const u = this.use('show', this.dye.tx); this.gl.uniform1i(u.uD, this.bind(this.dye.r, 0)); this.gl.uniform1f(u.uNA, 0); this.draw(null); this.asleep = true; }
+      if (this.asleep) { this.last = now; return; }
+    } else { this.asleep = false; this.faded = false; }
+    const dtw = Math.min((now - (this.last || now)) / 1000, 1), dt = Math.min(dtw, 1 / 30); this.last = now; const gl = this.gl;
     const p = this.ptr; if (p.moved) { const dx = (p.x - p.px) * innerWidth, dy = (p.y - p.py) * innerHeight; if (Math.abs(dx) + Math.abs(dy) > 0.5) this.splat(p.x, p.y, dx * 10, dy * 10, 0.065, 0.04); p.px = p.x; p.py = p.y; p.moved = false; }
     if (this.cov) { let q = Math.min(1, (now - this.cov.t0) / this.cov.ms); q = 1 - Math.pow(1 - q, 2);
       const u = this.use('cover', this.dye.tx); gl.uniform1i(u.uT, this.bind(this.dye.r, 0)); gl.uniform1f(u.p, q); gl.uniform1f(u.asp, this.asp); gl.uniform1f(u.amt, 3.4); gl.uniform1i(u.kind, this.cov.kind); this.draw(this.dye.wr); this.dye.swap();

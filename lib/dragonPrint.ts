@@ -131,7 +131,7 @@ export class DragonPrint {
     for (const n of ['uSrc', 'uPlate', 'uMap', 'uAux', 'uView', 'uOff', 'uPar', 'uScale', 'uTime', 'uP', 'uSpine']) this.u[n] = gl.getUniformLocation(p, n);
     gl.uniform2fv(this.u.uSpine, resampleSpine());
     const base = opts.base ?? 'hero/';
-    const files = ['print.jpg', 'plate.jpg', 'map.png', 'aux-map.png'];
+    const files = ['print.webp', 'plate.webp', 'map.png', 'aux-map.png'];
     Promise.all(files.map((f) => load(base + f))).then((imgs) => {
       imgs.forEach((im, i) => {
         const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
