@@ -1,7 +1,7 @@
 /* The site's music: public/audio/flute.mp3, an original piece for bamboo flute (xiao) with a warm held harmony and a few
    words from a guqin, written and played by scripts/music/make.py. It used to be made live by the browser; a recording
    costs the computer nothing while the film runs. It starts with the first click, very softly, and goes round. */
-const VOL = 0.5;
+const VOL = 0.7;
 
 export class Flute {
   private el: HTMLAudioElement | null = null; private muted = false; private turn = 0;

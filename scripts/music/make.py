@@ -224,7 +224,8 @@ def main(path):
     out = sosfiltfilt(butter(2, 45, 'high', fs=SR, output='sos'), out)
     t = np.arange(N) / SR
     out *= smooth(t / 1.5) * (1 - smooth((t - total + 6) / 5.8))
-    out *= 10 ** (-20 / 20) / np.sqrt(np.mean(out[:, SR * 8:-SR * 15] ** 2))
+    # quiet in the file itself: an iPhone ignores the volume a page asks for
+    out *= 10 ** (-28 / 20) / np.sqrt(np.mean(out[:, SR * 8:-SR * 15] ** 2))
     out = np.tanh(out * 1.1) / 1.1
     print('seconds', round(total, 1), 'peak', round(20 * np.log10(np.abs(out).max()), 1), 'dB')
     import wave
