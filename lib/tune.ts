@@ -8,11 +8,9 @@ export const tune = {
   camHeight: 1.2, camSway: 2.2, lookPull: 0.45, lookLag: 3.2, fovDesk: 44, fovPhone: 62, roll: 0.06,
   // keyframed per position by Theatre (0 = no change)
   offX: 0, offY: 0, offZ: 0, fovAdd: 0, dutch: 0,
-  // atmosphere
-  fogNear: 110, fogFar: 600, fogColor: '#eadcc3',
   // print / post
-  film: 1, vignette: 0.5, grain: 0.2,
-  // woodblock print over the whole world (components/world/Woodblock.tsx): strength, keyblock line width, line darkness
+  film: 0.7, vignette: 0.36, grain: 0.11,
+  // the ink line round everything (components/world/KeyLine.tsx): width, darkness
   print: 1, printLine: 1, printInk: 0.85,
   // ink smoke left by the cursor (lower = lingers longer)
   smoke: 0.44,

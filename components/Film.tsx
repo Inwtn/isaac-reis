@@ -8,6 +8,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { World } from './world/World';
 import { OldFilm } from './world/OldFilm';
+import { KeyLine } from './world/KeyLine';
 import { film, setUI, getUI } from '@/lib/store';
 import { shots, shotMid } from '@/lib/content';
 import { Ink } from '@/lib/ink';
@@ -71,6 +72,8 @@ export default function Film() {
   const perf = typeof window !== 'undefined' && flag('perf');
   // resolution follows the machine: a slow GPU (a 4K screen, a laptop on battery) drops to 1x instead of choking
   const [dpr, setDpr] = useState(() => Math.min(1.5, window.devicePixelRatio || 1));
+  // smooth edges on 1x screens only (denser ones do not need it), decided once: a machine that is asked to slow down must not get more work
+  const [msaa] = useState(() => ((window.devicePixelRatio || 1) > 1 ? 0 : 4));
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -176,16 +179,17 @@ export default function Film() {
 
   return <>
     <div className="stage" aria-hidden="true">
-      <Canvas dpr={dpr} gl={{ antialias: true, powerPreference: 'high-performance' }} camera={{ fov: 44, near: 0.5, far: 2400, position: [0, 4, 0] }} flat>
+      <Canvas dpr={dpr} shadows="percentage" gl={{ antialias: true, powerPreference: 'high-performance' }} camera={{ fov: 44, near: 0.5, far: 3000, position: [0, 4, 0] }} flat>
         <PerformanceMonitor bounds={() => [40, 58]} flipflops={3} onDecline={() => setDpr(1)} onIncline={() => setDpr(Math.min(1.5, window.devicePixelRatio || 1))} onFallback={() => setDpr(1)} />
         <Veil />
         <World />
         <PostTune vig={vigRef} noise={noiseRef} />
         {perf && <Perf position="top-left" minimal style={{ top: "10vh", left: 8 }} />}
-        <EffectComposer multisampling={0}>
+        <EffectComposer multisampling={msaa}>
+          <KeyLine />
           <OldFilm />
-          <Vignette ref={vigRef} eskil={false} offset={0.22} darkness={0.5} />
-          <Noise ref={noiseRef} premultiply={false} blendFunction={BlendFunction.MULTIPLY} opacity={0.2} />
+          <Vignette ref={vigRef} eskil={false} offset={0.22} darkness={tune.vignette} />
+          <Noise ref={noiseRef} premultiply={false} blendFunction={BlendFunction.MULTIPLY} opacity={tune.grain} />
         </EffectComposer>
       </Canvas>
       <DragonHero cover={heroCover} reveal={heroReveal} />

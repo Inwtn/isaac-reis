@@ -6,13 +6,13 @@ import { film } from '@/lib/store';
 import { tune, timeline } from '@/lib/tune';
 import { at, tangent, right, spot } from '@/lib/path';
 import { shots, shotMid, projects, stack } from '@/lib/content';
-import { rangeMaterial, groundMaterial, outlineMaterial, NOISE, PAPER, SKY_GLSL } from './materials';
+import { P, NOISE, printMaterial, solidMat, leafMat, grassMat, groundMat, waterMat, mountainMat, skyMat } from './print';
 import { DAY, day, setHour } from '@/lib/daylight';
-import { groundMask, riverGap } from '@/lib/river';
+import { heightAt, groundSectors, riverGeometry, mountainWedge, SECTORS, WEDGES, pathGap, waterGap, noise, rng, GROUND } from '@/lib/terrain';
+import { river, things } from '@/lib/river';
+import * as B from '@/lib/build';
 import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
-import { paintTree } from '@/lib/paintedTrees';
-import { paintLater, gpu, setImage } from '@/lib/idle';
-import { paintPagoda, paintHall, paintBamboo, paintSusuki, paintCrane, paintBloom } from '@/lib/paintedScene';
+import { paintLater, gpu, setImage, build, whenBuilt } from '@/lib/idle';
 
 const v = () => new THREE.Vector3();
 const idx = (id: string) => shots.findIndex((s) => s.id === id);
@@ -47,7 +47,7 @@ function Rig() {
     const ahead = Math.max(0, Math.min(1, (toS.dot(tg) - 0.25) / 0.45)) * Math.min(1, dist / 18);
     // it turns toward the shot's subject only sideways (the subject's height is ignored), and only partly
     sub.set(subjects[best].x, ah.y, subjects[best].z);
-    lk.copy(ah).lerp(sub, w * tune.lookPull * ahead);
+    lk.copy(ah).lerp(sub, w * (size.width < 820 ? 0.92 : tune.lookPull) * ahead); // a phone's frame is narrow: it has to face the subject
     sm.lerp(lk, 1 - Math.exp(-dt * tune.lookLag));
     right(u, rgt);
     cam.position.set(p.x + film.mx * tune.camSway + rgt.x * tune.offX, p.y + tune.camHeight + tune.offY - film.my * 1.2, p.z + rgt.z * tune.offX);
@@ -60,145 +60,163 @@ function Rig() {
   return null;
 }
 
-/* ---------- sky: a dome coloured by the hour, a vermilion sun that sets, a moon and stars at night, printed clouds ---------- */
+/* ---------- the hour: sky, sun, moon, and the light that casts the shadows ---------- */
 function Sky() {
   const { camera } = useThree();
-  const dome = useMemo(() => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...DAY, uT: { value: 0 } },
-    vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + SKY_GLSL + `uniform float uT;varying vec3 vP;void main(){float h=vP.y;vec3 c=skyAt(h);c+=(fbm(vP.xz*6.+vP.y*3.)-.5)*.025;
-      // stars come out with the night, a few of them twinkling
-      if(uNight>.01){vec2 st=vec2(atan(vP.z,vP.x)*90.,vP.y*180.);vec2 ci=floor(st);float hs=h1(ci);float star=step(.982,hs)*smoothstep(.16,.02,length(fract(st)-.5))*smoothstep(.03,.3,h);
-        c+=vec3(.92,.92,1.)*star*uNight*(.6+.4*sin(uT*1.7+hs*91.));}
-      gl_FragColor=vec4(c,1.);}` }), []);
+  const dome = useMemo(() => skyMat(), []);
   const moonMat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { ...DAY },
     vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: NOISE + `uniform float uNight;varying vec2 vU;void main(){vec2 q=vU-.5;float r=length(q);
-      float disc=smoothstep(.2,.19,r);float halo=exp(-r*9.)*.45;vec3 c=vec3(1.,.98,.9)*(1.-fbm(q*9.+4.)*.18*disc);
+      float disc=smoothstep(.152,.146,r);float halo=exp(-r*8.)*.55*smoothstep(.5,.3,r);vec3 c=mix(vec3(.55,.66,1.),vec3(1.1,1.05,.92)*(1.-smoothstep(.45,.62,fbm(q*11.+4.))*.16),disc);
       gl_FragColor=vec4(c,(disc+halo*(1.-disc))*uNight);}` }), []);
-  const moon = useRef<THREE.Mesh>(null!);
-  const sunMat = useRef<THREE.MeshBasicMaterial>(null!);
   const sunTex = useMemo(() => { const t = new THREE.CanvasTexture(sunArt()); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
-  const sun = useRef<THREE.Mesh>(null!), domeRef = useRef<THREE.Mesh>(null!);
-  const cloudMat = (seed: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uSeed: { value: seed }, uT: { value: 0 }, ...DAY },
-    vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + SKY_GLSL + `uniform float uSeed,uT;varying vec2 vU;void main(){vec2 p=vU*vec2(4.,1.6)+vec2(uSeed*7.1+uT*.01,uSeed);
-      float base=fbm(p)*.65+fbm(p*2.3+3.)*.35;vec2 q=(vU-.5)*vec2(1.,2.2);float fall=1.-smoothstep(.15,.5,length(q)+(fbm(p*1.5)-.5)*.25);
-      // printed clouds: a flat cream shape cut with a hard edge, an ink outline and curling contour lines inside
-      float f=base*fall+fall*.35;if(f<.42)discard;
-      float outl=smoothstep(.47,.44,f);
-      float k=f*3.2;float curl=smoothstep(.06,.0,.5-abs(fract(k)-.5))*step(.56,f);
-      vec3 c=mix(vec3(.95,.93,.88),vec3(.88,.86,.81),smoothstep(.5,.9,1.-vU.y)*.6);
-      c=mix(c,uSkyMid*1.05,.35+uNight*.4);c=mix(c,vec3(.12,.14,.2),max(outl,curl*.75));gl_FragColor=vec4(c,1.);}` });
-  const clouds = useMemo(() => Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2 + i * 0.37;
-    return { m: cloudMat(i * 1.37 + 0.5), pos: new THREE.Vector3(Math.cos(a) * (330 + (i % 3) * 70), 42 + (i % 5) * 14, Math.sin(a) * (330 + (i % 3) * 70)), s: 170 + (i % 4) * 50 }; }), []);
-  const cref = useRef<THREE.Mesh[]>([]);
-  const sd = useMemo(() => new THREE.Vector3(), []), md = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ clock }) => {
-    setHour(film.u); dome.uniforms.uT.value = clock.elapsedTime;
+  const sun = useRef<THREE.Mesh>(null!), moon = useRef<THREE.Mesh>(null!), domeRef = useRef<THREE.Mesh>(null!), sunMat = useRef<THREE.MeshBasicMaterial>(null!), light = useRef<THREE.DirectionalLight>(null!);
+  const o = useMemo(() => ({ sd: v(), md: v(), f: v(), g: v(), r: v(), t: v(), x: v(), y: v() }), []);
+  useEffect(() => {
+    const l = light.current, c = l.shadow.camera, S = 78; l.shadow.mapSize.set(2048, 2048); c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 1; c.far = 420; c.updateProjectionMatrix(); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.12; l.shadow.radius = 2.2;
+  }, []);
+  const tickN = useRef(0);
+  useFrame(({ clock, gl }) => {
+    // the shadow map is redrawn every other frame: half the cost, and the eye does not see it
+    gl.shadowMap.autoUpdate = false; if (tickN.current++ % 2 === 0) gl.shadowMap.needsUpdate = true;
+    setHour(film.u); P.uTime.value = clock.elapsedTime; P.uCam.value.copy(camera.position); P.uGust.value += (film.vel - P.uGust.value) * 0.06;
     domeRef.current.position.copy(camera.position);
-    const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
-    // the sun sinks with the hour (behind the ranges at sunset); the moon rises on the other side of the view
-    sun.current.position.set(camera.position.x + f.x * 700 + f.z * 220, day.sun, camera.position.z + f.z * 700 - f.x * 220); sun.current.lookAt(camera.position);
-    sun.current.visible = day.sun > -30; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.8;
-    moon.current.position.set(camera.position.x + f.x * 700 - f.z * 260, 135, camera.position.z + f.z * 700 + f.x * 260); moon.current.lookAt(camera.position); moon.current.visible = day.night > 0.01;
-    // the light the water mirrors: the sun by day, the moon by night
-    sd.copy(sun.current.position).sub(camera.position).normalize(); md.copy(moon.current.position).sub(camera.position).normalize();
-    DAY.uSunDir.value.copy(sd).lerp(md, Math.min(1, day.night * 1.4)).normalize();
-    cref.current.forEach((m) => m && m.lookAt(camera.position.x, m.position.y, camera.position.z)); clouds.forEach((c) => (c.m.uniforms.uT.value = performance.now() / 1000));
+    // the sun and the moon keep ahead of the traveller, behind the mountains, one each side of the way
+    tangent(film.u, o.f).setY(0).normalize(); right(film.u, o.r); const c = camera.position;
+    camera.getWorldDirection(o.g).setY(0).normalize(); o.g.multiplyScalar(0.7).addScaledVector(o.f, 0.3).normalize(); // partly with the gaze, so a turn of the head does not lose it
+    sun.current.position.copy(c).addScaledVector(o.g, 1290).addScaledVector(o.r, -330).setY(day.sun); sun.current.lookAt(c); sun.current.visible = day.sun > -120; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.5;
+    moon.current.position.copy(c).addScaledVector(o.f, 1290).addScaledVector(o.r, 170).setY(455); moon.current.lookAt(c); moon.current.visible = day.night > 0.01;
+    o.sd.copy(sun.current.position).sub(c).normalize(); o.md.copy(moon.current.position).sub(c).normalize(); DAY.uSunDir.value.copy(o.sd).lerp(o.md, Math.min(1, day.night * 1.4)).normalize();
+    // the light comes from the sun's side, a little lower at the ends of the day so the shadows stretch
+    const low = 1 - Math.min(1, Math.max(0, (day.sun - 90) / 200));
+    P.uLight.value.copy(o.r).multiplyScalar(-0.86 + 1.5 * Math.min(1, Math.max(0, day.night * 1.6 - 0.5))).addScaledVector(o.f, 0.12).setY(0.78 - low * 0.26).normalize();
+    // the shadow map follows the camera in whole texels, or every edge would crawl
+    const l = light.current, L = P.uLight.value, step = 156 / 2048; o.t.copy(c).addScaledVector(o.f, 46).setY(0);
+    o.x.set(0, 1, 0).cross(L).normalize(); o.y.crossVectors(L, o.x); const a = o.t.dot(o.x), b = o.t.dot(o.y); o.t.addScaledVector(o.x, Math.round(a / step) * step - a).addScaledVector(o.y, Math.round(b / step) * step - b);
+    l.target.position.copy(o.t); l.position.copy(o.t).addScaledVector(L, 200); l.target.updateMatrixWorld();
   });
   return <>
-    <mesh ref={domeRef} material={dome} renderOrder={-10}><sphereGeometry args={[1500, 32, 16]} /></mesh>
-    <mesh ref={sun} renderOrder={-7}><planeGeometry args={[150, 150]} /><meshBasicMaterial ref={sunMat} map={sunTex} transparent depthWrite={false} fog={false} toneMapped={false} /></mesh>
-    <mesh ref={moon} material={moonMat} renderOrder={-7}><planeGeometry args={[120, 120]} /></mesh>
-    {clouds.map((c, i) => <mesh key={i} ref={(e) => { if (e) cref.current[i] = e; }} material={c.m} position={c.pos} scale={[c.s, c.s * 0.34, 1]} renderOrder={-8}><planeGeometry args={[1, 1]} /></mesh>)}
+    <directionalLight ref={light} castShadow intensity={1} />
+    <mesh ref={domeRef} material={dome} renderOrder={-10} frustumCulled={false}><sphereGeometry args={[1900, 32, 20]} /></mesh>
+    <mesh ref={sun} renderOrder={-7}><planeGeometry args={[240, 240]} /><meshBasicMaterial ref={sunMat} map={sunTex} transparent depthWrite={false} fog={false} toneMapped={false} /></mesh>
+    <mesh ref={moon} material={moonMat} renderOrder={-7}><planeGeometry args={[560, 560]} /></mesh>
   </>;
 }
 
-/* ---------- mountains: layered ranges with atmospheric colour, pines on the near ridges, mist bands ---------- */
-function Mountains() {
-  const { camera } = useThree();
-  const items = useMemo(() => {
-    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const out: { m: THREE.ShaderMaterial; pos: THREE.Vector3; sc: THREE.Vector3 }[] = [];
-    // all of them out on the horizon, beyond the camera's loop (radius 180-280): ranges set inside the valley stood
-    // right beside the path and covered the view
-    for (let i = 0; i < 70; i++) {
-      const a = r() * Math.PI * 2, rad = 500 + r() * 360; // the panels turn to face the camera: far enough out that their ends never swing near it
-      const w = 380 + r() * 420, h = 170 + r() * 170; // bigger, as they stand further out
-      out.push({ m: rangeMaterial(r() * 90, 0.3 + r() * 0.28, 2 + r() * 2.6, 0.45 + r() * 0.45, w / h), pos: new THREE.Vector3(Math.cos(a) * rad, -h * 0.3 - 3 + r() * 4, Math.sin(a) * rad), sc: new THREE.Vector3(w, h, 1) });
-    }
-    return out;
-  }, []);
-  const mist = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, ...DAY },
-    vertexShader: `varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: NOISE + SKY_GLSL + `uniform float uT;varying vec2 vU;varying vec3 vW;void main(){float a=smoothstep(0.,.35,vU.y)*smoothstep(1.,.45,vU.y)*smoothstep(0.,.2,vU.x)*smoothstep(1.,.8,vU.x);
-      a*=.35+.65*fbm(vec2(vW.x*.01+uT*.01,vW.z*.01));gl_FragColor=vec4(mix(vec3(.97,.95,.92),uSkyLow*1.25,max(uNight,.25)),a*.55);}` }), []);
-  const mists = useMemo(() => { let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 26 }, () => { const a = r() * Math.PI * 2, rad = 120 + r() * 380; return new THREE.Vector3(Math.cos(a) * rad, 2 + r() * 10, Math.sin(a) * rad); }); }, []);
-  const refs = useRef<THREE.Mesh[]>([]), prefs = useRef<THREE.Mesh[]>([]), mrefs = useRef<THREE.Mesh[]>([]);
-  const geo = useMemo(() => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), []);
-  useFrame(({ clock }) => {
-    const c = camera.position;
-    items.forEach((it, i) => { const m = refs.current[i]; if (!m) return; m.lookAt(c.x, m.position.y, c.z); it.m.uniforms.uCam.value.copy(c); it.m.uniforms.uTime.value = clock.elapsedTime; });
-    prefs.current.forEach((m) => m && m.lookAt(c.x, m.position.y, c.z)); mrefs.current.forEach((m) => m && m.lookAt(c.x, m.position.y, c.z)); mist.uniforms.uT.value = clock.elapsedTime;
+/* ---------- where everything grows ---------- */
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+type Spot = { k: string; p: THREE.Vector3; s: number; ry: number };
+const setPieces: Spot[] = [];
+const put = (k: string, u: number, side: number, s: number, ry?: number) => { const p = spot(u, side, 0, 0); p.y = heightAt(p.x, p.z); setPieces.push({ k, p, s, ry: ry ?? Math.atan2(at(u - 0.03).x - p.x, at(u - 0.03).z - p.z) }); };
+const mid = (id: string) => shotMid(idx(id));
+/* the hero props, placed by hand for the frames they appear in */
+put('pagoda', mid('open') + 0.072, 62, 1.15); put('sakura1', mid('open') + 0.036, 31, 1.3); 
+put('hall', mid('about') + 0.062, 58, 1.1); put('maple0', mid('about') + 0.024, 30, 1.2); put('pine1', mid('about') + 0.03, -20, 1.15); put('maple1', mid('about') + 0.05, 40, 1.35);
+put('sakura2', mid('gate') + 0.034, -15, 1.2); put('sakura0', mid('gate') + 0.036, 32, 1.2); put('pagoda', mid('gate') + 0.1, -58, 1.1);
+put('maple2', mid('process') + 0.03, 30, 1.25); put('bamboo0', mid('process') + 0.04, -20, 1);
+put('hall', mid('journey') + 0.075, -52, 1.1); put('maple0', mid('journey') + 0.03, -19, 1.15); put('pagoda', mid('journey') + 0.09, 66, 1.2);
+put('sakura1', mid('tools') + 0.045, 34, 1.2); put('bamboo1', mid('tools') + 0.05, -36, 1.1);
+put('sakura2', mid('contact') + 0.028, 34, 1.25); put('pine0', mid('contact') + 0.022, -20, 1.2); put('hall', mid('contact') + 0.07, 60, 1);
+const bridges = [mid('about') + 0.03, 0.5, mid('process') + 0.052, mid('contact') + 0.034].map((u) => { // over the river, square to it
+  const p = at(u); let b = 0, d = Infinity; river.forEach((q, i) => { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < d) { d = e; b = i; } }); const q = river[b], n = river[(b + 3) % river.length], o = river[(b - 3 + river.length) % river.length];
+  return { p: new THREE.Vector3(q.x, GROUND - 0.1, q.z), ry: Math.atan2(n.x - o.x, n.z - o.z), span: q.w * 2 + 7 }; });
+// the opening: the brush writes the name in black over the left of the frame, so nothing dark may stand there
+const page = range(18).flatMap((i) => range(7).map((j) => spot(-0.012 + i * 0.006, -14 - j * 9, 0, 0)));
+const blank = (x: number, z: number) => page.every((p) => Math.hypot(p.x - x, p.z - z) > 11);
+const free = (x: number, z: number, near: number, wet: number) => pathGap(x, z) > near && waterGap(x, z) > wet && things.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + 5) && bridges.every((b) => Math.hypot(b.p.x - x, b.p.z - z) > b.span / 2 + 3);
+const groves: Spot[] = (() => {
+  const r = rng(4711), out: Spot[] = [...setPieces]; const kinds: [string, number, number, [number, number], [number, number]][] = [
+    // kind, how many, nearest to the path, distance to the side, size
+    ['sakura', 40, 19, [19, 120], [0.85, 1.35]], ['maple', 36, 19, [19, 130], [0.8, 1.3]], ['plum', 22, 18, [18, 90], [0.7, 0.95]], ['pine', 46, 20, [20, 160], [0.9, 1.5]], ['bamboo', 22, 24, [24, 110], [0.9, 1.35]], ['hall', 7, 62, [62, 120], [0.9, 1.15]]];
+  kinds.forEach(([k, n, near, sd, sz]) => { let c = 0, t = 0; while (c < n && t++ < n * 40) {
+    // things grow in groves: most of them near where one of their kind already stands
+    const kin = out.filter((o) => o.k.startsWith(k)), base = k !== 'hall' && kin.length && r() < 0.55 ? kin[Math.floor(r() * kin.length)].p : null;
+    const p = base ? new THREE.Vector3(base.x + (r() - 0.5) * 34, 0, base.z + (r() - 0.5) * 34) : spot(r(), (r() < 0.5 ? -1 : 1) * (sd[0] + Math.pow(r(), 1.4) * (sd[1] - sd[0])), 0, 0);
+    const gap = k === 'hall' ? 34 : 7.5; if (!free(p.x, p.z, near, k === 'hall' ? 14 : 3.5) || !blank(p.x, p.z) || out.some((o) => Math.hypot(o.p.x - p.x, o.p.z - p.z) < (o.k === 'pagoda' || o.k === 'hall' ? 17 : gap))) continue;
+    p.y = heightAt(p.x, p.z); out.push({ k: k === 'hall' ? k : k + Math.floor(r() * 3), p, s: sz[0] + r() * (sz[1] - sz[0]), ry: r() * 6.28 }); c++; } });
+  return out;
+})();
+/** how much a point on the ground is shaded by what stands on it (for the distance, where the shadow map has ended) */
+const shadeAt = (x: number, z: number) => { let s = 0; for (const g of groves) { const R = (g.k === 'pagoda' || g.k === 'hall' ? 11 : 6) * g.s, dx = g.p.x - x, dz = g.p.z - z; if (Math.abs(dx) < R && Math.abs(dz) < R) s = Math.max(s, 1 - Math.hypot(dx, dz) / R); } return Math.min(1, s * 1.5); };
+
+/** a group filled piece by piece behind the loader (see build in lib/idle) */
+function useBuilt(jobs: (g: THREE.Group) => (() => void)[]) {
+  const g = useMemo(() => new THREE.Group(), []); const did = useRef(false);
+  useEffect(() => { if (did.current) return; did.current = true; build(jobs(g)); }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+  return g;
+}
+function Land() {
+  const g = useBuilt((g) => { const ground = groundSectors(shadeAt), hill = mountainWedge(), gm = groundMat(), hm = mountainMat();
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, rec = true) => { const o = new THREE.Mesh(geo, m); o.receiveShadow = rec; g.add(o); };
+    return [() => add(riverGeometry(), waterMat()), ...range(SECTORS).map((i) => () => add(ground(i), gm)), ...range(WEDGES).map((i) => () => add(hill(i), hm, false))]; });
+  return <primitive object={g} />;
+}
+
+const SPECIES = ['sakura', 'plum', 'maple', 'pine', 'bamboo'] as const;
+/** trees and buildings are separate meshes that share their geometry, so the ones out of the frame are never drawn */
+function Groves() {
+  const g = useBuilt((g) => {
+    const sm = solidMat(), lms: Record<string, THREE.ShaderMaterial> = {};
+    const mesh = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Vector3, ry: number, s: number) => { const o = new THREE.Mesh(geo, m); o.position.copy(p); o.rotation.y = ry; o.scale.setScalar(s); o.castShadow = o.receiveShadow = true; o.updateMatrix(); o.matrixAutoUpdate = false; g.add(o); };
+    const stand = (k: string, wood: THREE.BufferGeometry, leaf?: THREE.BufferGeometry, lm?: THREE.Material) => groves.filter((s) => s.k === k).forEach((s) => { mesh(wood, sm, s.p, s.ry, s.s); if (leaf && lm) mesh(leaf, lm, s.p, s.ry, s.s); });
+    return [() => stand('pagoda', B.pagoda()), () => stand('hall', B.hall(3)), ...bridges.map((b) => () => mesh(B.bridge(b.span), sm, b.p, b.ry, 1)),
+      ...SPECIES.flatMap((k, i) => [() => { lms[k] = leafMat(B.sprig(k)); }, ...[0, 1, 2].map((j) => () => { const t = k === 'bamboo' ? B.bamboo(j + 2) : B.tree(k, i * 9 + j + 2); stand(k + j, t.wood, t.leaf, lms[k]); })])];
   });
-  return <group>
-    {items.map((it, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} geometry={geo} material={it.m} position={it.pos} scale={it.sc} renderOrder={-9} />)}
-    {mists.map((p, i) => <mesh key={'m' + i} ref={(e) => { if (e) mrefs.current[i] = e; }} material={mist} position={p} scale={[160, 24, 1]} renderOrder={-1}><planeGeometry args={[1, 1]} /></mesh>)}
-  </group>;
+  return <primitive object={g} />;
 }
 
-function Atmosphere() {
-  const { scene } = useThree(); const c = useMemo(() => new THREE.Color(), []);
-  useFrame(() => { const f = scene.fog as THREE.Fog | null; if (!f) return; f.near = tune.fogNear; f.far = tune.fogFar; f.color.copy(day.fog); void c; });
-  return null;
+/* ---------- grass, pampas, red lilies, stones, cedars: instanced by stretch of the way, and only the near stretches drawn ---------- */
+const BEDS = 60;
+function Meadow() {
+  const { camera } = useThree();
+  const d = useRef<{ m: THREE.InstancedMesh; p: THREE.Vector3; far: number }[]>([]);
+  const g = useBuilt((group) => {
+    const r = rng(90210), gm = grassMat(), sm = solidMat(), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), out = d.current, jobs: (() => void)[] = [];
+    const geos = { grass: B.grassTuft(), pampas: B.pampas(), lily: B.lily() }, stones = [0, 1, 2].map((i) => { const k = new B.Kit(); k.add(B.rock(i + 21, 2, [1, 0.62, 0.86]), i === 1 ? '#6e7176' : '#85827a'); return k.done(); }), slab = (() => { const k = new B.Kit(); const g = B.rock(77, 2, [1, 0.16, 0.8]); k.add(g, '#9b968a'); return k.done(); })();
+    const plant = (g: THREE.BufferGeometry, m: THREE.Material, list: { p: THREE.Vector3; s: number; y?: number; c?: THREE.Color }[], ctr: THREE.Vector3, far: number, cast = false) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((o, i) => { q.setFromAxisAngle(up, (i * 2.399) % 6.283); im.setMatrixAt(i, M4.compose(o.p, q, new THREE.Vector3(o.s, o.y ?? o.s, o.s))); if (o.c) im.setColorAt(i, o.c); }); im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = cast; out.push({ m: im, p: ctr, far }); group.add(im); };
+    for (let b = 0; b < BEDS; b++) jobs.push(() => {
+      const u0 = b / BEDS, ctr = at(u0 + 0.5 / BEDS), grass: { p: THREE.Vector3; s: number; y?: number; c?: THREE.Color }[] = [], pam: typeof grass = [], lil: typeof grass = [], st: (typeof grass)[] = [[], [], []], sl: typeof grass = [];
+      const pick = (max: number, pow: number) => { const p = spot(u0 + r() / BEDS, (r() < 0.5 ? -1 : 1) * (1.6 + Math.pow(r(), pow) * max), 0, 0); return p; };
+      const garden = (p: THREE.Vector3) => things.some((t) => t.r > 11 && Math.hypot(t.x - p.x, t.z - p.z) < t.r + 1);
+      for (let i = 0; i < 1500; i++) { const p = pick(46, 1.5), w = waterGap(p.x, p.z), g = pathGap(p.x, p.z), n = noise(p.x * 0.16, p.z * 0.16); if (w < 1.4 || g < 1.9 + n || garden(p) || n < r() * 0.5) continue; p.y = heightAt(p.x, p.z); const dry = noise(p.x * 0.03 + 5, p.z * 0.03); grass.push({ p, s: 0.8 + r() * 0.5, y: (0.55 + n * 0.9) * (0.75 + r() * 0.5), c: c.setRGB(0.75 + dry * 0.75, 0.85 + dry * 0.3, 0.6 + dry * 0.35).clone() }); }
+      for (let i = 0; i < 60; i++) { const p = pick(44, 1), w = waterGap(p.x, p.z), n = noise(p.x * 0.09 + 40, p.z * 0.09); if (w < 0.7 || pathGap(p.x, p.z) < 5 || garden(p) || (n < 0.62 && !(w < 3 && n > 0.45))) continue; p.y = heightAt(p.x, p.z); pam.push({ p, s: 0.85 + r() * 0.5 }); }
+      for (let i = 0; i < 80; i++) { const p = pick(26, 1), w = waterGap(p.x, p.z), n = noise(p.x * 0.12 + 80, p.z * 0.12); if (w < 1 || pathGap(p.x, p.z) < 2.6 || garden(p) || n < 0.7 + r() * 0.12) continue; p.y = heightAt(p.x, p.z); lil.push({ p, s: 0.62 + r() * 0.4 }); }
+      for (let i = 0; i < 70; i++) { const p = pick(30, 1), w = waterGap(p.x, p.z); if (Math.abs(w) > 2.2 || pathGap(p.x, p.z) < 3) { if (r() > 0.05 || pathGap(p.x, p.z) < 4 || w < 0) continue; } p.y = heightAt(p.x, p.z) + 0.02; const s = 0.25 + Math.pow(r(), 3) * 1.3; st[i % 3].push({ p, s }); }
+      for (let i = 0; i < 13; i++) { const p = spot(u0 + (i + 0.3 + r() * 0.3) / 13 / BEDS, (i % 2 ? 0.55 : -0.55) + (r() - 0.5) * 0.5, 0, 0); p.y = heightAt(p.x, p.z) + 0.02; sl.push({ p, s: 0.52 + r() * 0.24, y: 0.7 }); }
+      plant(geos.grass, gm, grass, ctr, 118); plant(geos.pampas, gm, pam, ctr, 130, true); plant(geos.lily, gm, lil, ctr, 95); st.forEach((l, i) => plant(stones[i], sm, l, ctr, 130)); plant(slab, sm, sl, ctr, 130);
+    });
+    // cedars on the hills between the fields and the mountains, in twelve wedges
+    const ced = B.cedar(), wedge: { p: THREE.Vector3; s: number; c?: THREE.Color }[][] = Array.from({ length: 12 }, () => []);
+    for (let q = 0; q < 13; q++) jobs.push(() => { for (let i = 0; i < 400; i++) { const a = r() * 6.283, rad = r() < 0.72 ? 335 + r() * 125 : r() * 125, x = Math.cos(a) * rad, z = Math.sin(a) * rad; if (noise(x * 0.018 + 9, z * 0.018) < 0.44 + r() * 0.12 || !free(x, z, 58, 14)) continue; if (groves.some((g) => Math.hypot(g.p.x - x, g.p.z - z) < 11)) continue; const s = 0.85 + r() * 0.75, k = 0.8 + r() * 0.5; wedge[Math.floor(a / 6.284 * 12)].push({ p: new THREE.Vector3(x, heightAt(x, z) - 0.3, z), s, c: new THREE.Color(k, k, k * 0.95) }); } });
+    jobs.push(() => wedge.forEach((w) => plant(ced, sm, w, new THREE.Vector3(), 1e9)));
+    return jobs;
+  });
+  useFrame(() => d.current.forEach((o) => { o.m.visible = o.far > 1e8 || Math.hypot(o.p.x - camera.position.x, o.p.z - camera.position.z) < o.far; }));
+  return <primitive object={g} />;
 }
 
-function Ground() {
-  const { camera } = useThree(); const m = useMemo(() => groundMaterial(groundMask()), []);
-  useFrame(({ clock }) => { m.uniforms.uCam.value.copy(camera.position); m.uniforms.uT.value = clock.elapsedTime; });
-  return <mesh material={m} rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.6, 0]} renderOrder={-3}><planeGeometry args={[1800, 1800]} /></mesh>;
-}
-
-/* ---------- materials for solid things: soft toon light, ink outline ---------- */
-const toon = (color: string, emissive = '#000000') => new THREE.MeshToonMaterial({ color, emissive });
-function Inked({ geo, mat, w = 0.06, ...p }: { geo: THREE.BufferGeometry; mat: THREE.Material; w?: number } & Record<string, unknown>) {
-  const o = useMemo(() => outlineMaterial(w), [w]);
-  return <group {...p}><mesh geometry={geo} material={mat} /><mesh geometry={geo} material={o} /></group>;
-}
 const facing = (u: number) => { const t = tangent(u); return Math.atan2(t.x, t.z); };
+const boardTex = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!, t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const go = () => { draw(x); t.needsUpdate = true; }; go(); document.fonts.ready.then(go); return t; };
+/** a painted face (canvas) printed with the same light as the rest */
+const faceMat = (map: THREE.Texture, glow = 0) => printMaterial({ side: THREE.DoubleSide, varyings: 'varying vec2 vU;', vertex: 'vU=uv;', head: 'uniform sampler2D uMap;uniform float uGlow;', uniforms: { uMap: { value: map }, uGlow: { value: glow } },
+  body: `vec4 t=texture2D(uMap,vU);if(t.a<.5)discard;if(!gl_FrontFacing)N=-N;sun=sunAt(vW);vec3 c=mix(printed(t.rgb,N,sun,vW),t.rgb*(1.+uNight*.35),uGlow);gl_FragColor=vec4(air(c,vW),1.);` });
 
-// a beam whose ends sweep upward, like the kasagi of a torii or the eaves of a roof
-function sweptBeam(len: number, h: number, d: number, lift: number) {
-  const g = new THREE.BoxGeometry(len, h, d, 40, 2, 2); const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (len / 2); p.setY(i, p.getY(i) + Math.pow(Math.abs(x), 3.2) * lift); }
-  g.computeVertexNormals(); return g;
-}
-
-/* ---------- the gate: vermilion torii with a black swept kasagi, two oni masks keep watch ---------- */
+/* ---------- the gate, and the smaller gates that follow it down the path ---------- */
 function Torii() {
-  const i = idx('gate'), u = shotMid(i) + 0.024, p = at(u), ry = facing(u);
-  const red = useMemo(() => toon(PAL.vermilion), []), black = useMemo(() => toon('#17130f'), []), gold = useMemo(() => toon(PAL.gold), []);
-  const g = useMemo(() => ({ post: new THREE.CylinderGeometry(0.5, 0.6, 12, 28), kasagi: sweptBeam(19, 0.85, 1.6, 1.3), shimaki: new THREE.BoxGeometry(16.2, 0.7, 1.25), nuki: new THREE.BoxGeometry(15, 0.6, 0.75), gakuzuka: new THREE.BoxGeometry(0.6, 1.6, 0.6), base: new THREE.CylinderGeometry(0.85, 0.95, 1.6, 28), kusabi: new THREE.BoxGeometry(0.3, 0.8, 0.95) }), []);
-  const plaque = useMemo(() => { const c = document.createElement('canvas'); c.width = 128; c.height = 200; const x = c.getContext('2d')!; x.fillStyle = '#17130f'; x.fillRect(0, 0, 128, 200); x.strokeStyle = PAL.gold; x.lineWidth = 8; x.strokeRect(6, 6, 116, 188);
-    const draw = () => { x.fillStyle = '#17130f'; x.fillRect(14, 14, 100, 172); x.fillStyle = PAL.gold; x.font = '400 72px Brush, serif'; x.textAlign = 'center'; x.fillText('縁', 64, 90); x.fillText('道', 64, 170); t.needsUpdate = true; };
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; draw(); document.fonts.ready.then(draw); return t; }, []);
-  return <group position={[p.x, -1.6, p.z]} rotation={[0, ry, 0]}>
-    {[-5.6, 5.6].map((x) => <group key={x}><Inked geo={g.post} mat={red} position={[x, 6.8, 0]} /><Inked geo={g.base} mat={black} position={[x, 0.8, 0]} /><Inked geo={g.kusabi} mat={red} position={[x + (x > 0 ? -0.7 : 0.7), 9.6, 0]} /></group>)}
-    <Inked geo={g.nuki} mat={red} position={[0, 9.6, 0]} />
-    <Inked geo={g.gakuzuka} mat={red} position={[0, 10.7, 0]} />
-    <Inked geo={g.shimaki} mat={red} position={[0, 11.9, 0]} />
-    <Inked geo={g.kasagi} mat={black} position={[0, 12.65, 0]} />
-    <mesh position={[0, 10.75, 0.4]}><planeGeometry args={[1.5, 2.3]} /><meshBasicMaterial map={plaque} toneMapped={false} /></mesh>
-    <mesh position={[0, 10.75, 0.38]}><boxGeometry args={[1.7, 2.5, 0.05]} /><meshToonMaterial color={PAL.gold} /></mesh>
-    <mesh material={gold} position={[0, 0.1, 0]} visible={false}><boxGeometry args={[1, 1, 1]} /></mesh>
-  </group>;
+  const u = mid('gate') + 0.024, p = at(u), sm = solidMat();
+  const d = useMemo(() => ({ grand: B.torii(), small: B.torii(false), plaque: faceMat(boardTex(128, 200, (x) => { x.fillStyle = '#17130f'; x.fillRect(0, 0, 128, 200); x.fillStyle = '#d9a840'; x.font = '400 78px Brush, serif'; x.textAlign = 'center'; x.fillText('縁', 64, 88); x.fillText('道', 64, 174); }), 0.6) }), []);
+  const row = useMemo(() => Array.from({ length: 5 }, (_, i) => { const w = u + 0.0085 + i * 0.0036, q = at(w); return { q, ry: facing(w), s: 0.8 }; }), [u]);
+  return <>
+    <group position={[p.x, GROUND, p.z]} rotation={[0, facing(u) + Math.PI, 0]}><mesh geometry={d.grand} material={sm} castShadow receiveShadow /><mesh material={d.plaque} position={[0, 11, 0.23]}><planeGeometry args={[1.42, 2.25]} /></mesh></group>
+    {row.map((t, i) => <mesh key={i} geometry={d.small} material={sm} position={[t.q.x, GROUND, t.q.z]} rotation={[0, t.ry, 0]} scale={t.s} castShadow receiveShadow />)}
+  </>;
 }
 
 /* ---------- a hanging scroll in its brocade mount, under a little roof, for each project ---------- */
+let scrollGeo: { frame: THREE.BufferGeometry; sheet: THREE.BufferGeometry; rods: THREE.BufferGeometry } | null = null; // the eight frames are one model
 function Kakejiku({ pi }: { pi: number }) {
   const pr = projects[pi], i = idx(pr.id), m = shotMid(i), side = sideOf(i);
   const pos = spot(m, side * 10, 0.01, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
-  const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []), gold = useMemo(() => toon(PAL.gold), []), red = useMemo(() => toon(PAL.vermilion), []);
   const texture = useMemo(() => { const t = new THREE.CanvasTexture(scrollPlaceholder(pi)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, []);
   const { camera } = useThree();
   // first a quick scroll (the character straight from the brush font) so it is never blank, then the full ink
@@ -215,123 +233,65 @@ function Kakejiku({ pi }: { pi: number }) {
   // could reach it still blank. If it is close and still blank, the quick scroll is set right now (a short hitch is
   // better than a plaque without its name)
   useFrame(() => { if (stage.current === 0 && camera.position.distanceTo(here) < 140) put(true); });
-  const paper = useMemo(() => new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }), [texture]);
-  const g = useMemo(() => ({ post: new THREE.BoxGeometry(0.42, 14, 0.42), beam: new THREE.BoxGeometry(7.8, 0.4, 0.5), roof: sweptBeam(9.4, 0.45, 2.2, 0.55), roller: new THREE.CylinderGeometry(0.17, 0.17, 5.8, 16).rotateZ(Math.PI / 2), knob: new THREE.CylinderGeometry(0.26, 0.26, 0.5, 16).rotateZ(Math.PI / 2),
-    sheet: (() => { const s = new THREE.PlaneGeometry(5.4, 11.4, 24, 1); const a = s.attributes.position; for (let k = 0; k < a.count; k++) a.setZ(k, Math.cos((a.getX(k) / 2.7) * Math.PI * 0.5) * 0.2); s.computeVertexNormals(); return s; })() }), []);
+  const paper = useMemo(() => faceMat(texture, 0.55), [texture]), sm = solidMat();
+  const g = useMemo(() => scrollGeo ??= (() => {
+    // the sheet hangs with a slight belly and a curl near the roller; the two ends are lacquer rods with gilt knobs
+    const s = new THREE.PlaneGeometry(5.4, 11.4, 12, 24), a = s.attributes.position; for (let k = 0; k < a.count; k++) { const x = a.getX(k) / 2.7, y = a.getY(k) / 5.7; a.setZ(k, Math.cos(x * Math.PI * 0.5) * 0.14 + Math.sin(y * 2.6) * 0.1 + Math.pow(Math.max(0, -y - 0.7), 2) * 1.2); } s.computeVertexNormals();
+    const rods = new B.Kit(); rods.cyl(0.13, 0.13, 5.8, B.INK.lacquer, [0, -0.55, 0], [0, 0, Math.PI / 2]); rods.cyl(0.2, 0.2, 5.9, B.INK.lacquer, [0, -12.05, 0.08], [0, 0, Math.PI / 2], 18); [-1, 1].forEach((e) => { rods.cyl(0.29, 0.25, 0.42, B.INK.gold, [e * 3.12, -12.05, 0.08], [0, 0, -e * Math.PI / 2], 18); rods.cyl(0.03, 0.03, 1.55, B.INK.vermilion, [e * 0.72, -0.2, 0], [0, 0, e * 1.12], 5);
+      rods.cyl(0.02, 0.02, 0.8, B.INK.vermilion, [e * 3.12, -12.6, 0.08], undefined, 5, { sway: 0.4 }); rods.add(new THREE.ConeGeometry(0.16, 0.8, 8), B.INK.vermilion, [e * 3.12, -13.2, 0.08], undefined, 1, { sway: 0.8 }); });
+    return { frame: B.scrollFrame(), sheet: s, rods: rods.done() }; })(), []);
   const sway = useRef<THREE.Group>(null!);
-  useFrame(({ clock }) => { if (sway.current) { sway.current.rotation.y = Math.sin(clock.elapsedTime * 0.6 + pi) * 0.06 + film.vel * 0.15; sway.current.rotation.z = Math.sin(clock.elapsedTime * 0.8 + pi * 2) * 0.012; } });
-  return <group position={[pos.x, -1.6, pos.z]} rotation={[0, ry, 0]}>
-    <Inked geo={g.post} mat={wood} position={[-3.7, 7, 0]} /><Inked geo={g.post} mat={wood} position={[3.7, 7, 0]} />
-    <Inked geo={g.beam} mat={wood} position={[0, 13.4, 0]} />
-    <Inked geo={g.roof} mat={black} position={[0, 14.3, 0]} />
-    <mesh position={[0, 13.95, 0.3]}><boxGeometry args={[0.6, 0.6, 0.1]} /><meshToonMaterial color={PAL.gold} /></mesh>
-    <group ref={sway} position={[0, 13.1, 0.35]}>
-      <mesh position={[0, -0.25, 0]}><cylinderGeometry args={[0.03, 0.03, 0.6, 6]} /><meshToonMaterial color={PAL.vermilion} /></mesh>
-      <Inked geo={g.roller} mat={black} position={[0, -0.55, 0]} w={0.03} />
-      <mesh geometry={g.sheet} material={paper} position={[0, -6.3, 0]} />
-      <Inked geo={g.roller} mat={black} position={[0, -12.05, 0.05]} w={0.03} />
-      <mesh geometry={g.knob} material={gold} position={[-3.1, -12.05, 0.05]} /><mesh geometry={g.knob} material={gold} position={[3.1, -12.05, 0.05]} />
-      <mesh material={red} position={[2.2, -13.0, 0.1]}><sphereGeometry args={[0.18, 10, 8]} /></mesh>
-    </group>
+  useFrame(({ clock }) => { if (sway.current) { sway.current.rotation.y = Math.sin(clock.elapsedTime * 0.6 + pi) * 0.05 + film.vel * 0.12; sway.current.rotation.x = Math.sin(clock.elapsedTime * 0.7 + pi * 1.3) * 0.012; sway.current.rotation.z = Math.sin(clock.elapsedTime * 0.8 + pi * 2) * 0.01; } });
+  return <group position={[pos.x, GROUND, pos.z]} rotation={[0, ry, 0]}>
+    <mesh geometry={g.frame} material={sm} castShadow receiveShadow />
+    <group ref={sway} position={[0, 13.1, 0.35]}><mesh geometry={g.rods} material={sm} castShadow /><mesh geometry={g.sheet} material={paper} position={[0, -6.3, 0]} castShadow receiveShadow /></group>
   </group>;
 }
 
 /* ---------- the process as a karesansui: raked sand and three stones, one for each step ---------- */
 function Garden() {
-  const i = idx('process'), m = shotMid(i), side = sideOf(i);
-  const pos = spot(m, side * 16, 0.014, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
-  const stones = [[-6, 0, 1.6, 1.1], [0, -1.5, 2.3, 1.6], [6.2, 0.5, 3.2, 2.3]]; // x, z, height, width: the stones grow with each step
-  const sand = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uS: { value: stones.map((s) => new THREE.Vector3(s[0], s[1], s[3] + 1)) } },
-    vertexShader: `varying vec2 vP;varying vec2 vU;void main(){vU=uv;vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + `uniform vec3 uS[3];varying vec2 vP;varying vec2 vU;void main(){
-      vec2 p=vec2(vP.x,-vP.y);float d=1e9;float ring=0.;
-      for(int k=0;k<3;k++){float dd=length(p-uS[k].xy)-uS[k].z;if(dd<d){d=dd;}}
-      float lines=d<4.5?sin(d*6.2832/0.7):sin(p.y*6.2832/0.7);           // concentric around stones, straight elsewhere
-      float groove=smoothstep(.2,.9,lines);vec3 c=mix(vec3(.82,.79,.72),vec3(.93,.91,.86),groove)-n2(vP*3.)*.03;
-      float edge=smoothstep(.5,.46,max(abs(vU.x-.5),abs(vU.y-.5)));gl_FragColor=vec4(c,edge*.96);}` }), []);
-  const rock = useMemo(() => { const g = new THREE.IcosahedronGeometry(1, 3); const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k); const n = 1 + Math.sin(x * 3.1 + z * 2.3) * 0.12 + Math.sin(y * 5.7 + x) * 0.07; p.setXYZ(k, x * n, Math.max(-0.2, y) * n, z * n); } g.computeVertexNormals(); return g; }, []);
-  const stone = useMemo(() => toon('#6f6c66'), []), moss = useMemo(() => toon('#4f7f4e'), []), wood = useMemo(() => toon('#5b3a22'), []);
-  const tags = useMemo(() => ['一', '二', '三'].map((ch) => { const c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d')!; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const draw = () => { x.fillStyle = '#e9dcc0'; x.fillRect(0, 0, 128, 160); x.strokeStyle = '#5b3a22'; x.lineWidth = 8; x.strokeRect(4, 4, 120, 152); x.fillStyle = '#141210'; x.font = '400 96px Brush, serif'; x.textAlign = 'center'; x.fillText(ch, 64, 112); t.needsUpdate = true; }; draw(); document.fonts.ready.then(draw); return t; }), []);
-  return <group position={[pos.x, -1.55, pos.z]} rotation={[0, ry, 0]}>
-    <mesh material={sand} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[26, 14, 1, 1]} /></mesh>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><planeGeometry args={[27.5, 15.5]} /><meshToonMaterial color="#5b3a22" /></mesh>
-    {stones.map(([x, z, h, w], k) => <group key={k} position={[x, 0, z]}>
-      <Inked geo={rock} mat={stone} scale={[w, h, w * 0.85]} w={0.03} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}><ringGeometry args={[w * 0.95, w * 1.25, 32]} /><primitive object={moss} attach="material" /></mesh>
-      <group position={[0, 0, w + 1.6]}>
-        <mesh material={wood} position={[0, 0.6, 0]}><boxGeometry args={[0.12, 1.2, 0.12]} /></mesh>
-        <mesh position={[0, 1.55, 0.05]}><planeGeometry args={[1.1, 1.4]} /><meshBasicMaterial map={tags[k]} toneMapped={false} /></mesh>
-      </group>
-    </group>)}
+  const i = idx('process'), m = shotMid(i), side = sideOf(i), pos = spot(m, side * 16, 0.014, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
+  const d = useMemo(() => { const stones = [[-6, 0, 1.7, 1.25], [0, -1.5, 2.7, 1.75], [6.4, 0.3, 3.9, 2.3]]; return { stones, geo: B.gardenStones(stones),
+    sand: printMaterial({ varyings: 'varying vec2 vP;', vertex: 'vP=position.xy;', head: 'uniform vec3 uS[3];', uniforms: { uS: { value: stones.map((s) => new THREE.Vector3(s[0], s[1], s[3] + 0.7)) } },
+      body: `vec2 p=vec2(vP.x,-vP.y);float d=1e9;vec2 g=vec2(0.,1.);for(int k=0;k<3;k++){vec2 o=p-uS[k].xy;float q=length(o)-uS[k].z;if(q<d){d=q;g=normalize(o);}}
+        // rings round the stones, straight furrows elsewhere; the furrows are real slopes to the light
+        float ring=1.-smoothstep(3.6,3.9,d);float ph=mix(p.y+sin(p.x*.35)*.25,d,ring)*6.2832/.62;vec2 dir=mix(vec2(0.,1.),g,ring);float s=cos(ph);
+        vec3 Nf=normalize(vec3(dir.x*s*.75,1.,dir.y*s*.75));N=normalize(N+(Nf-vec3(0.,1.,0.)));
+        vec3 b=vec3(.74,.70,.60)*(.90+.12*sin(ph))*(.95+.1*n2(vP*9.));sun=sunAt(vW);gl_FragColor=vec4(air(printed(b,N,sun,vW),vW),1.);` }),
+    tags: ['一', '二', '三'].map((ch) => faceMat(boardTex(128, 160, (x) => { x.fillStyle = '#e9dcc0'; x.fillRect(0, 0, 128, 160); x.fillStyle = '#141210'; x.font = '400 104px Brush, serif'; x.textAlign = 'center'; x.fillText(ch, 64, 116); }), 0.35)) }; }, []);
+  return <group position={[pos.x, GROUND + 0.05, pos.z]} rotation={[0, ry, 0]}>
+    <mesh material={d.sand} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} receiveShadow><planeGeometry args={[27, 15]} /></mesh>
+    <mesh geometry={d.geo} material={solidMat()} castShadow receiveShadow />
+    {d.stones.map(([x, z, , w], k) => <mesh key={k} material={d.tags[k]} position={[x, 1.9, z + w + 1.67]}><planeGeometry args={[1.14, 1.42]} /></mesh>)}
   </group>;
 }
 
-/* ---------- stone lanterns with warm light, marking the years ---------- */
+/* ---------- stone lanterns with warm light: four mark the years, four more light the way through the night ---------- */
 function Lanterns() {
-  const i = idx('journey'), s = shots[i];
-  const stone = useMemo(() => toon('#8d877c'), []), dark = useMemo(() => toon('#4b463f'), []);
-  const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffbe73', toneMapped: false }), []);
-  const halo = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...DAY },
+  const s = shots[idx('journey')];
+  const at8 = useMemo(() => [...[0, 1, 2, 3].map((k) => ({ u: s.a + (s.b - s.a) * (0.15 + k * 0.24) + 0.004, d: (k % 2 ? -1 : 1) * 7.5 })), { u: mid('tools') + 0.013, d: 5.2 }, { u: mid('tools') + 0.03, d: -7 }, { u: mid('contact') + 0.013, d: -6.2 }, { u: mid('contact') + 0.026, d: 6 }].map(({ u, d }) => { const p = spot(u, d, 0, 0); p.y = heightAt(p.x, p.z) - 0.05; return { p, ry: facing(u) + 0.25 }; }), [s]);
+  useEffect(() => at8.forEach((l, i) => P.uLamp.value[i].copy(l.p).add(new THREE.Vector3(0, 5.25, 0))), [at8]);
+  const geo = useMemo(() => B.lantern(), []);
+  const halo = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...DAY, uTime: P.uTime },
     vertexShader: `varying vec2 vU;void main(){vU=uv;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy;gl_Position=projectionMatrix*c;}`,
-    fragmentShader: `uniform float uNight;varying vec2 vU;void main(){float r=length(vU-.5);float a=exp(-r*7.)*(.15+uNight*.85);gl_FragColor=vec4(vec3(1.,.72,.38)*a,a);}` }), []);
-  const g = useMemo(() => ({ base: new THREE.CylinderGeometry(1.1, 1.4, 0.8, 8), shaft: new THREE.CylinderGeometry(0.45, 0.55, 3, 8), table: new THREE.BoxGeometry(2.2, 0.5, 2.2), fire: new THREE.BoxGeometry(1.6, 1.6, 1.6), roof: new THREE.ConeGeometry(2.3, 1.4, 4), jewel: new THREE.SphereGeometry(0.35, 10, 8) }), []);
-  return <group>{[0, 1, 2, 3].map((k) => { const u = s.a + (s.b - s.a) * (0.15 + k * 0.24); const pos = spot(u, (k % 2 ? -1 : 1) * 7.5, 0.004, 0); const ry = facing(u) + Math.PI / 4;
-    return <group key={k} position={[pos.x, -1.6, pos.z]} rotation={[0, ry, 0]}>
-      <Inked geo={g.base} mat={dark} position={[0, 0.4, 0]} /><Inked geo={g.shaft} mat={stone} position={[0, 2.3, 0]} /><Inked geo={g.table} mat={stone} position={[0, 4, 0]} />
-      <Inked geo={g.fire} mat={stone} position={[0, 5, 0]} /><mesh material={glow} position={[0, 5, 0]}><boxGeometry args={[1.65, 0.85, 0.9]} /></mesh><mesh material={glow} position={[0, 5, 0]}><boxGeometry args={[0.9, 0.85, 1.65]} /></mesh>
-      <Inked geo={g.roof} mat={dark} position={[0, 6.5, 0]} rotation={[0, Math.PI / 4, 0]} /><Inked geo={g.jewel} mat={dark} position={[0, 7.35, 0]} />
-      <pointLight color="#ffb05a" intensity={18} distance={14} position={[0, 5, 0]} />
-      <mesh material={halo} position={[0, 5, 0]} renderOrder={2}><planeGeometry args={[9, 9]} /></mesh>
-    </group>; })}</group>;
+    fragmentShader: `uniform float uNight,uTime;varying vec2 vU;void main(){float r=length(vU-.5);float a=exp(-r*8.)*smoothstep(.5,.25,r)*(.04+uNight*.75)*(.94+.06*sin(uTime*7.));gl_FragColor=vec4(vec3(1.,.48,.16)*a,a);}` }), []);
+  return <>{at8.map((l, k) => <group key={k} position={l.p} rotation={[0, l.ry, 0]}><mesh geometry={geo} material={solidMat()} castShadow receiveShadow /><mesh material={halo} position={[0, 5.25, 0]} renderOrder={2}><planeGeometry args={[13, 13]} /></mesh></group>)}</>;
 }
 
-/* ---------- the tools, written on ema plaques on a little shrine rack, with omamori and kitsune masks ---------- */
+/* ---------- the tools, written on ema plaques on a shrine rack, with omamori below ---------- */
 function Ema() {
-  const i = idx('tools'), m = shotMid(i), side = sideOf(i);
-  const pos = spot(m, side * 22, 0.024, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
-  const wood = useMemo(() => toon('#5b3a22'), []), black = useMemo(() => toon('#17130f'), []);
-  const mats = useMemo(() => stack.map(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, transparent: true, toneMapped: false }); }), []);
-  useEffect(() => mats.forEach((mm, k) => paintLater(() => setImage(mm.map!, emaArt(stack[k], 50 + k)))), [mats]);
-  const omamori = [PAL.jade, PAL.indigo, PAL.vermilion, PAL.sakura, PAL.gold];
+  const i = idx('tools'), m = shotMid(i), pos = spot(m, sideOf(i) * 22, 0.024, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z), sm = solidMat();
+  const mats = useMemo(() => stack.map(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { t, m: faceMat(t, 0.7) }; }), []);
+  useEffect(() => mats.forEach((mm, k) => paintLater(() => setImage(mm.t, emaArt(stack[k], 50 + k)))), [mats]);
+  const g = useMemo(() => ({ rack: B.emaRack(), board: B.emaBoard(), charms: [PAL.jade, PAL.indigo, PAL.vermilion, PAL.sakura, PAL.gold, PAL.jade, PAL.vermilion].map((c) => B.omamori(c)) }), []);
   const refs = useRef<THREE.Object3D[]>([]);
-  useFrame(({ clock }) => refs.current.forEach((r, k) => { if (r) r.rotation.z = Math.sin(clock.elapsedTime * 1.1 + k) * 0.05 + film.vel * 0.2; }));
-  const post = useMemo(() => new THREE.BoxGeometry(0.45, 12, 0.45), []), beam = useMemo(() => new THREE.BoxGeometry(18, 0.3, 0.3), []), roof = useMemo(() => sweptBeam(20, 0.5, 2.4, 0.9), []);
-  return <group position={[pos.x, -1.6, pos.z]} rotation={[0, ry, 0]}>
-    <Inked geo={post} mat={wood} position={[-9, 6, 0]} /><Inked geo={post} mat={wood} position={[9, 6, 0]} />
-    <Inked geo={roof} mat={black} position={[0, 12.2, 0]} />
-    <Inked geo={beam} mat={wood} position={[0, 10.4, 0]} /><Inked geo={beam} mat={wood} position={[0, 6.4, 0]} />
-    {stack.map((_, k) => { const row = k < 6 ? 0 : 1, col = k % 6; return <group key={k} ref={(e) => { if (e) refs.current[k] = e; }} position={[-6.9 + col * 2.75, row ? 6.15 : 10.15, 0.25]}>
-      <mesh material={mats[k]} position={[0, -1.05, 0]}><planeGeometry args={[2.5, 1.8]} /></mesh></group>; })}
-    {omamori.map((c, k) => <group key={'o' + k} ref={(e) => { if (e) refs.current[20 + k] = e; }} position={[-6 + k * 3, 2.9, 0.3]}>
-      <mesh position={[0, -0.9, 0]}><boxGeometry args={[0.8, 1.2, 0.2]} /><meshToonMaterial color={c} /></mesh>
-      <mesh position={[0, -0.35, 0.11]}><boxGeometry args={[0.8, 0.12, 0.02]} /><meshToonMaterial color={PAL.gold} /></mesh>
-      <mesh position={[0, 0.05, 0]}><torusGeometry args={[0.18, 0.05, 8, 16]} /><meshToonMaterial color={PAL.gold} /></mesh></group>)}
+  useFrame(({ clock }) => refs.current.forEach((r, k) => { if (r) { r.rotation.z = Math.sin(clock.elapsedTime * 1.1 + k) * 0.035 + film.vel * 0.2; r.rotation.x = Math.sin(clock.elapsedTime * 0.8 + k * 1.7) * 0.04; } }));
+  return <group position={[pos.x, GROUND, pos.z]} rotation={[0, ry, 0]}>
+    <mesh geometry={g.rack} material={sm} castShadow receiveShadow />
+    {stack.map((_, k) => { const row = k < 6 ? 0 : 1, col = k % 6; return <group key={k} ref={(e) => { if (e) refs.current[k] = e; }} position={[-7.35 + col * 2.94, row ? 6.75 : 10.45, 0.3]}>
+      <mesh geometry={g.board} material={sm} position={[0, -1.55, 0]} castShadow receiveShadow /><mesh material={mats[k].m} position={[0, -1.535, 0.075]}><planeGeometry args={[2.62, 1.92]} /></mesh></group>; })}
+    {g.charms.map((c, k) => <group key={'o' + k} ref={(e) => { if (e) refs.current[20 + k] = e; }} position={[-7.2 + k * 2.4, 3.35, 0.25]}><mesh geometry={c} material={sm} castShadow /></group>)}
   </group>;
-}
-
-/* ---------- the last view: a snow-capped mountain ---------- */
-function Fuji() {
-  const pos = subjects[idx('contact')]; const { camera } = useThree();
-  const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uShow: { value: 1 } },
-    vertexShader: `varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: NOISE + `uniform float uShow;varying vec2 vU;void main(){float u=(vU.x-.5)*2.;float au=abs(u);
-      float top=.8-pow(au,.72)*.64+(n2(vec2(vU.x*40.,1.))-.5)*.008;top=min(top,.76+(n2(vec2(vU.x*90.,3.))-.5)*.01);
-      float y=vU.y;if(y>top)discard;float d=top-y;
-      float sl=top-.14-abs(sin(u*23.))*.05*(1.-au)-n2(vec2(u*14.,2.))*.05;float snow=step(sl,y)*step(au,.42);
-      float wash=(exp(-d*9.)*.55+.2)*(.7+fbm(vec2(vU.x*30.,y*3.))*.5);float a=wash*(1.-smoothstep(.05,.6,d)*.92);a=mix(a,0.,snow);
-      a=max(a,smoothstep(.006,0.,d)*.9);a*=smoothstep(.95,.35,au)*smoothstep(0.,.3,y);
-      vec3 col=mix(vec3(.17,.22,.36),vec3(.08,.08,.1),smoothstep(.0,.3,d));
-      gl_FragColor=vec4(col,a*.85*uShow);}` }), []);
-  const ref = useRef<THREE.Mesh>(null!);
-  useFrame(() => { if (!ref.current) return; ref.current.lookAt(camera.position.x, ref.current.position.y, camera.position.z);
-    // it belongs to the last shots: elsewhere this huge backdrop showed one slope of its ink outline as a thin
-    // diagonal line across the sky (at the start of the film it cut right through the sun). It rises in over the
-    // last shots and is gone before the loop comes round to the opening again.
-    const f = ((film.u % 1) + 1) % 1, S = THREE.MathUtils.smoothstep;
-    mat.uniforms.uShow.value = S(f, 0.78, 0.88) * (1 - S(f, 0.985, 0.999));
-    ref.current.visible = mat.uniforms.uShow.value > 0.001; });
-  return <mesh ref={ref} material={mat} position={[pos.x, 70, pos.z]} renderOrder={-1}><planeGeometry args={[900, 270]} /></mesh>;
 }
 
 /* ---------- air: sakura petals, ash, and a few hitodama, the soft blue spirit flames of folklore ---------- */
@@ -344,7 +304,7 @@ function Air() {
   const pm = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uPR: { value: 1 }, ...DAY },
     vertexShader: `attribute float s;uniform float uTime,uPR;uniform vec3 uCam;varying float vA;varying float vS;void main(){vec3 p=position;vS=s;
       p.xz=uCam.xz+mod(p.xz-uCam.xz+80.,160.)-80.;p.x+=sin(uTime*.4+s*40.)*3.;p.y=mod(p.y-uTime*(.6+s*.9),40.)-6.;
-      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=uPR*(s>.45?2.8:1.)*(1.+s*3.)*(70./d);vA=smoothstep(120.,15.,d)*smoothstep(1.,6.,d)*(s>.45?.85:.35+s*.5);}`,
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=min(uPR*(s>.45?2.8:1.)*(1.+s*3.)*(70./d),uPR*20.);vA=smoothstep(120.,15.,d)*smoothstep(1.,6.,d)*(s>.45?.85:.35+s*.5);}`,
     fragmentShader: `uniform float uNight,uTime;varying float vA;varying float vS;void main(){vec2 q=gl_PointCoord-.5;
       if(vS>.45){float h=fract(vS*53.7);float an=h*6.283;q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;float r=length(q*vec2(1.,1.7));if(r>.42)discard;vec3 c=h<.34?vec3(.96,.55,.64):h<.56?vec3(.88,.20,.14):h<.72?vec3(.78,.16,.38):h<.86?vec3(.98,.76,.80):vec3(.93,.62,.18);c=mix(c*1.08,c*.82,smoothstep(.0,.42,r));gl_FragColor=vec4(c,min(1.,vA*1.5)*smoothstep(.42,.34,r)*(1.-uNight*.7));return;}
       // by day a fleck of ash; at night a firefly, blinking slowly
@@ -364,85 +324,16 @@ function Air() {
   return <><points geometry={pts} material={pm} />{wisps.map((_, i) => <mesh key={i} ref={(e) => { if (e) wref.current[i] = e; }} material={wm}><planeGeometry args={[1.6, 2.4]} /></mesh>)}</>;
 }
 
-/* ---------- the countryside, painted: trees, bamboo, pampas grass, halls and pagodas ----------
-   Every prop is a painted canvas on a panel that turns to face the camera (only around the vertical axis).
-   Nothing stands closer to the camera's rails than `near`, and nothing crowds a shot's subject. */
-type Kind = 'sakura' | 'bonsai' | 'plum' | 'maple' | 'bamboo' | 'susuki' | 'hall' | 'pagoda';
-const PLAN: { k: Kind; n: number; sd: [number, number]; h: [number, number]; vars: number; near: number }[] = [
-  { k: 'susuki', n: 150, sd: [9, 46], h: [2.2, 3.8], vars: 4, near: 8 },
-  { k: 'sakura', n: 34, sd: [26, 95], h: [11, 18], vars: 5, near: 22 },
-  { k: 'plum', n: 30, sd: [26, 95], h: [9, 14], vars: 4, near: 22 },
-  { k: 'maple', n: 30, sd: [26, 105], h: [10, 16], vars: 4, near: 22 },
-  { k: 'bonsai', n: 8, sd: [30, 70], h: [6, 8.5], vars: 3, near: 26 },
-  { k: 'bamboo', n: 22, sd: [30, 95], h: [17, 25], vars: 4, near: 26 },
-  { k: 'hall', n: 9, sd: [70, 150], h: [16, 22], vars: 3, near: 60 },
-  { k: 'pagoda', n: 6, sd: [95, 190], h: [42, 58], vars: 2, near: 80 },
-];
-function paintKind(k: Kind, seed: number) {
-  if (k === 'sakura' || k === 'bonsai') return { c: paintTree(k, seed), a: 640 / 760 };
-  if (k === 'plum' || k === 'maple') return paintBloom(k, seed);
-  if (k === 'bamboo') return paintBamboo(seed);
-  if (k === 'susuki') return paintSusuki(seed);
-  if (k === 'hall') return paintHall(seed);
-  return paintPagoda(seed);
-}
-function Countryside() {
-  const { camera } = useThree();
-  const data = useMemo(() => {
-    let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const rail = Array.from({ length: 480 }, (_, i) => at(i / 480));
-    const clear = (p: THREE.Vector3, near: number) => rail.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > near) && subjects.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 14);
-    // each variant is painted later, in idle time (see lib/idle): until then its panel is an empty, invisible canvas
-    type Variant = { m: THREE.MeshBasicMaterial; a: number; k: Kind; seed: number };
-    const variants: Variant[] = [];
-    const out: { v: Variant; pos: THREE.Vector3; sign: number; h: number }[] = [];
-    PLAN.forEach((pl, pi) => {
-      const mats = Array.from({ length: pl.vars }, (_, j) => {
-        const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-        const v: Variant = { m: new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, depthWrite: false, fog: true, side: THREE.DoubleSide }), a: 1, k: pl.k, seed: 11 + pi * 31 + j * 14 };
-        variants.push(v); return v; });
-      let placed = 0, tries = 0;
-      while (placed < pl.n && tries++ < pl.n * 40) {
-        const u = r(), sd = (r() < 0.5 ? -1 : 1) * (pl.sd[0] + Math.pow(r(), 0.8) * (pl.sd[1] - pl.sd[0])), p = spot(u, sd, 0, 0);
-        if (!clear(p, pl.near)) continue;
-        if (riverGap(p.x, p.z) < (pl.k === 'susuki' ? 0.5 : pl.k === 'hall' || pl.k === 'pagoda' ? 12 : 5)) continue;
-        const v0 = mats[placed % pl.vars], h = pl.h[0] + r() * (pl.h[1] - pl.h[0]);
-        out.push({ v: v0, pos: new THREE.Vector3(p.x, -1.6 + h / 2, p.z), sign: r() < 0.5 ? -1 : 1, h }); placed++;
-      }
-    });
-    return { out, variants };
-  }, []);
-  const refs = useRef<THREE.Mesh[]>([]);
-  useEffect(() => data.variants.forEach((v) => paintLater(() => {
-    const art = paintKind(v.k, v.seed); setImage(v.m.map!, art.c); v.a = art.a;
-    data.out.forEach((o, i) => { if (o.v === v && refs.current[i]) refs.current[i].scale.x = o.h * v.a * o.sign; });
-  }, true)), [data]);
-  useFrame(() => refs.current.forEach((m) => m && m.lookAt(camera.position.x, m.position.y, camera.position.z)));
-  return <group>{data.out.map((t, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} material={t.v.m} position={t.pos} scale={[t.h * t.v.a * t.sign, t.h, 1]}><planeGeometry args={[1, 1]} /></mesh>)}</group>;
-}
-
-/* ---------- a skein of cranes crossing the sky, wings beating slowly ---------- */
+/* ---------- a skein of cranes crossing the valley, wings beating slowly ---------- */
 function Cranes() {
   const { camera } = useThree();
-  const mat = useMemo(() => { const art = paintCrane(3); const t = new THREE.CanvasTexture(art.c); t.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); }, []);
-  const birds = useMemo(() => Array.from({ length: 7 }, (_, i) => ({ off: new THREE.Vector3(-i * 7 - (i % 2) * 3, (i % 2 ? 1 : -1) * (i * 1.6), (i % 3) * 4 - 4), ph: i * 0.9 })), []);
-  const refs = useRef<THREE.Mesh[]>([]);
-  const R = new THREE.Vector3(), F = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3();
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    // the skein rides a slow circle around the valley, high up, crossing the camera's view now and then
-    const a = t * 0.035, rad = 260;
-    const lead = P.set(Math.cos(a) * rad, 44 + Math.sin(t * 0.2) * 4, Math.sin(a) * rad);
-    const dir = V.set(-Math.sin(a), 0, Math.cos(a));
-    camera.getWorldDirection(F); R.crossVectors(F, camera.up).normalize();
-    const facing = Math.sign(dir.dot(R)) || 1;
-    birds.forEach((b, i) => { const m = refs.current[i]; if (!m) return;
-      m.position.copy(lead).addScaledVector(dir, b.off.x).add(new THREE.Vector3(0, b.off.y, 0)).addScaledVector(new THREE.Vector3(dir.z, 0, -dir.x), b.off.z);
-      m.lookAt(camera.position); const flap = 0.45 + 0.55 * Math.abs(Math.sin(t * 1.6 + b.ph));
-      m.scale.set(9 * facing, 5.1 * flap, 1); });
-  });
-  return <group>{birds.map((_, i) => <mesh key={i} ref={(e) => { if (e) refs.current[i] = e; }} material={mat} renderOrder={-6}><planeGeometry args={[1, 1]} /></mesh>)}</group>;
+  const d = useMemo(() => { const n = 9, m = printMaterial({ side: THREE.DoubleSide, colors: true, varyings: 'varying vec3 vC;', vertex: `vC=color;float ph=instanceMatrix[3].x*.35+instanceMatrix[3].z*.2,x=abs(position.x);wp.y+=(sin(uTime*3.1+ph-x*.35)*.55+.12)*x*2.1;`, body: `if(!gl_FrontFacing)N=-N;gl_FragColor=vec4(air(printed(vC,N,1.,vW),vW),1.);` });
+    const im = new THREE.InstancedMesh(B.crane(), m, n), o = new THREE.Object3D(); for (let i = 0; i < n; i++) { const k = Math.ceil(i / 2); o.position.set((i % 2 ? 1 : -1) * k * 6.5, Math.sin(i * 2.1) * 1.6, -k * 6); o.scale.setScalar(2.1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.frustumCulled = false; return im; }, []);
+  // they keep a slow circle of their own, a little ahead of the traveller, crossing from side to side
+  useFrame(({ clock }) => { const t = clock.elapsedTime * 0.05, a = film.u * 6.283 + 0.62 + Math.sin(t) * 0.35, rad = 232 + Math.cos(t * 1.3) * 75, w = Math.sign(Math.cos(t)) || 1; void w;
+    const x = Math.cos(a) * rad, z = Math.sin(a) * rad; const px = d.userData.x ?? x, pz = d.userData.z ?? z; d.userData.x = x; d.userData.z = z; d.position.set(x, 50 + Math.sin(t * 2.1) * 6, z);
+    const dx = x - px, dz = z - pz; if (Math.hypot(dx, dz) > 1e-3) { const want = Math.atan2(dx, dz); let e = want - d.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); d.rotation.y += e * 0.02; } void camera; });
+  return <primitive object={d} />;
 }
 
 /* compile every shader once, up front, and let painted textures go straight to the GPU: otherwise each new kind of
@@ -451,7 +342,7 @@ function Warmup() {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     gpu.upload = (t) => gl.initTexture(t as THREE.Texture);
-    const id = requestAnimationFrame(() => { gl.compileAsync(scene, camera).catch(() => gl.compile(scene, camera)); });
+    let id = 0; whenBuilt(() => { id = requestAnimationFrame(() => { gl.compileAsync(scene, camera).catch(() => gl.compile(scene, camera)); }); });
     return () => { cancelAnimationFrame(id); gpu.upload = () => {}; };
   }, [gl, scene, camera]);
   return null;
@@ -459,25 +350,18 @@ function Warmup() {
 
 export function World() {
   return <>
-    <Warmup />
-    <color attach="background" args={[PAPER]} />
-    <fog attach="fog" args={['#eadcc3', 110, 600]} />
-    <ambientLight intensity={1.1} color="#fff3e2" />
-    <directionalLight position={[-60, 90, 40]} intensity={1.6} color="#fff1dc" />
-    <hemisphereLight args={['#f6efe2', '#4a4a5a', 0.6]} />
     <Rig />
-    <Atmosphere />
     <Sky />
-    <Ground />
-    <Mountains />
+    <Land />
+    <Meadow />
+    <Groves />
     <Torii />
     {projects.map((_, i) => <Kakejiku key={i} pi={i} />)}
     <Garden />
     <Lanterns />
-    <Countryside />
-    <Cranes />
     <Ema />
-    <Fuji />
+    <Cranes />
     <Air />
+    <Warmup />
   </>;
 }

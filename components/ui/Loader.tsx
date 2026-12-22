@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { site, shots } from '@/lib/content';
 import { useUI, film } from '@/lib/store';
-import { soonLeft, jobsLeft } from '@/lib/idle';
+import { soonLeft, jobsLeft, buildLeft } from '@/lib/idle';
 
 // The opening card on black. When everything has loaded it waits for a click: that click starts the sound,
 // the ink boils into smoke, and only then does the frame open.
@@ -17,7 +17,7 @@ export function Loader({ onEnter }: { onEnter: () => void }) {
       // the scrolls first (at most 6 s); then, for a little longer, the rest of the paintings, so they are not left to land
       // on the dragon after the click (at most 8 s in all: past that the queue simply waits for the hero to leave)
       // and the dragon print itself: clicked before its 1.7 MB of images arrive, the opening showed the world, not the dragon
-      const el = performance.now() - t0, painted = (soonLeft() === 0 || el > 6000) && (jobsLeft() === 0 || el > 8000) && (film.heroReady || el > 8000);
+      const el = performance.now() - t0, painted = (soonLeft() === 0 || el > 6000) && (jobsLeft() === 0 || el > 8000) && (film.heroReady || el > 8000) && (buildLeft() === 0 || el > 20000);
       if (k < 1 || !fonts || !painted) raf = requestAnimationFrame(tick); else setLoaded(true); };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, []);

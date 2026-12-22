@@ -9,6 +9,19 @@ import { film, getUI } from './store';
     away, inside the same still moment, instead of on the first frame that shows it (a stall in the middle of a move) */
 export const gpu = { upload: (t: unknown) => { void t; } };
 
+/* The world's geometry is computed in the browser: seconds of work in one go would freeze the page. It is cut into
+   slices of a few milliseconds that run one after the other behind the loader, which waits for them. */
+const slices: (() => void)[] = []; let slicing = false; const built: (() => void)[] = [];
+export function build(jobs: (() => void)[], done?: () => void) {
+  slices.push(...jobs); if (done) slices.push(done); if (slicing) return; slicing = true;
+  const ch = new MessageChannel();
+  ch.port1.onmessage = () => { const t = performance.now(); while (slices.length && performance.now() - t < 14) slices.shift()!(); if (slices.length) setTimeout(() => ch.port2.postMessage(0), 0); else { slicing = false; ch.port1.close(); built.splice(0).forEach((f) => f()); } };
+  ch.port2.postMessage(0);
+}
+export const buildLeft = () => slices.length;
+/** run once everything queued so far has been built */
+export const whenBuilt = (f: () => void) => { if (slicing) built.push(f); else f(); };
+
 type Tex = { image: unknown; needsUpdate: boolean; dispose: () => void };
 type Img = { width: number; height: number };
 /** put a freshly painted canvas into a texture. WebGL2 gives a texture fixed-size storage the first time it is sent to

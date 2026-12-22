@@ -71,9 +71,9 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 /* captions: the words of each shot, set in the frame beside its subject */
 .captions{position:fixed;left:0;right:0;top:var(--bar);bottom:var(--bar);z-index:5;pointer-events:none;display:flex;align-items:center;padding:0 6vw}
 .captions.r{justify-content:flex-end}
-.captions::before{content:'';position:absolute;top:0;bottom:0;width:62vw;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
-.captions.l::before{left:0;background:radial-gradient(70% 70% at 22% 50%,rgba(236,231,221,.86),rgba(236,231,221,.55) 45%,transparent 75%)}
-.captions.r::before{right:0;background:radial-gradient(70% 70% at 78% 50%,rgba(236,231,221,.86),rgba(236,231,221,.55) 45%,transparent 75%)}
+.captions::before{content:'';position:absolute;top:0;bottom:0;width:76vw;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.captions.l::before{left:0;background:radial-gradient(60% 78% at 32% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
+.captions.r::before{right:0;background:radial-gradient(60% 78% at 58% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
 .captions.on::before{opacity:1}
 .cap{position:relative;width:min(580px,42vw);pointer-events:auto;display:flex;gap:26px}
 .cap.open{width:min(900px,60vw)}

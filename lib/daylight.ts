@@ -15,20 +15,20 @@ type Key = {
 };
 
 const KEYS: Key[] = [
-  { u: 0.0, top: '#c9c4cc', mid: '#efd9cc', low: '#f6c9a9', fog: '#efd6c2', grade: '#fff2ea', sun: 70, night: 0 },     // dawn
-  { u: 0.17, top: '#d8d3c7', mid: '#f0e4cf', low: '#f7dcb6', fog: '#eadcc3', grade: '#ffffff', sun: 150, night: 0 },   // morning
-  { u: 0.6, top: '#cfd6d8', mid: '#eee6d4', low: '#f4e2c2', fog: '#e8dcc6', grade: '#fffdf8', sun: 180, night: 0 },    // day
-  { u: 0.72, top: '#d6c5b0', mid: '#f2cf9e', low: '#f6b06e', fog: '#efc796', grade: '#fff0d6', sun: 90, night: 0 },    // golden hour
-  { u: 0.8, top: '#5e5a7a', mid: '#c98a78', low: '#ec8452', fog: '#c08a7c', grade: '#e8c3b0', sun: 18, night: 0.35 }, // sunset
-  { u: 0.86, top: '#1d2343', mid: '#3a3c62', low: '#7a5a6c', fog: '#4a4a66', grade: '#6c6c96', sun: -40, night: 0.85 }, // dusk
-  { u: 0.9, top: '#0e1430', mid: '#1b2347', low: '#2e3558', fog: '#2b3150', grade: '#3e4670', sun: -60, night: 1 },    // night
-  { u: 0.985, top: '#0e1430', mid: '#1b2347', low: '#2e3558', fog: '#2b3150', grade: '#3e4670', sun: -60, night: 1 },
-  { u: 1.0, top: '#c9c4cc', mid: '#efd9cc', low: '#f6c9a9', fog: '#efd6c2', grade: '#fff2ea', sun: 70, night: 0 },     // dawn again
+  { u: 0.0, top: '#6f9cc0', mid: '#f0cfc2', low: '#fbb088', fog: '#e6c3ac', grade: '#fff8f2', sun: 300, night: 0 },     // dawn
+  { u: 0.17, top: '#3f86b4', mid: '#c2dcdf', low: '#f8dfb2', fog: '#dfd9c4', grade: '#ffffff', sun: 290, night: 0 },   // morning
+  { u: 0.6, top: '#2f7bb0', mid: '#b4d8e0', low: '#f6e8c2', fog: '#d8dcca', grade: '#ffffff', sun: 290, night: 0 },    // day
+  { u: 0.72, top: '#7891a3', mid: '#efc98f', low: '#f5a458', fog: '#e6b47c', grade: '#fff2dc', sun: 215, night: 0 },   // golden hour
+  { u: 0.8, top: '#3d4470', mid: '#c77f70', low: '#ee7a42', fog: '#b0716a', grade: '#f0cdbb', sun: 95, night: 0.4 },   // sunset
+  { u: 0.86, top: '#1a2450', mid: '#46507f', low: '#9a6b7c', fog: '#4c4f78', grade: '#aaa9cf', sun: -60, night: 0.85 }, // dusk
+  { u: 0.9, top: '#0f1a42', mid: '#26386c', low: '#4a5f94', fog: '#2f3f70', grade: '#8d98c8', sun: -160, night: 1 },    // night
+  { u: 0.985, top: '#0f1a42', mid: '#26386c', low: '#4a5f94', fog: '#2f3f70', grade: '#8d98c8', sun: -160, night: 1 },
+  { u: 1.0, top: '#6f9cc0', mid: '#f0cfc2', low: '#fbb088', fog: '#e6c3ac', grade: '#fff8f2', sun: 300, night: 0 },     // dawn again
 ];
-// shaders here write their colours as they are (no colour management), so their colours are kept as raw 0..1 values;
-// the fog feeds three's own materials, which do manage colour, so it is parsed the normal way
+// every colour is parsed the normal way (sRGB in, linear for the shaders); only the grade is a plain multiplier
 const raw = (h: string) => new THREE.Color().setRGB(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, THREE.LinearSRGBColorSpace);
-const C = KEYS.map((k) => ({ top: raw(k.top), mid: raw(k.mid), low: raw(k.low), fog: new THREE.Color(k.fog), grade: raw(k.grade) }));
+const lin = (h: string) => new THREE.Color(h);
+const C = KEYS.map((k) => ({ top: lin(k.top), mid: lin(k.mid), low: lin(k.low), fog: new THREE.Color(k.fog), grade: raw(k.grade) }));
 
 /** shared by every shader that changes with the hour */
 export const DAY = {

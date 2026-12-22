@@ -16,13 +16,7 @@ export default function Tuner() {
       fovPhone: { value: tune.fovPhone, min: 35, max: 90, step: 1, ...set('fovPhone') },
       roll: { value: tune.roll, min: 0, max: 0.3, step: 0.005, ...set('roll') },
     }),
-    Atmosphere: folder({
-      fogNear: { value: tune.fogNear, min: 0, max: 600, step: 5, ...set('fogNear') },
-      fogFar: { value: tune.fogFar, min: 100, max: 2000, step: 10, ...set('fogFar') },
-      fogColor: { value: tune.fogColor, ...set('fogColor') },
-    }),
     Print: folder({
-      print: { value: tune.print, min: 0, max: 1, step: 0.01, ...set('print') },
       printLine: { value: tune.printLine, min: 0, max: 3, step: 0.05, ...set('printLine') },
       printInk: { value: tune.printInk, min: 0, max: 1, step: 0.01, ...set('printInk') },
       film: { value: tune.film, min: 0, max: 2, step: 0.05, ...set('film') },

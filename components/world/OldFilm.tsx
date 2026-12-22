@@ -20,7 +20,7 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,out vec4 outputColor){
   float fr=floor(uTime*18.);
   vec3 c=inputColor.rgb;
   float l=dot(c,vec3(.299,.587,.114));
-  c=mix(c,vec3(l)*vec3(1.03,1.,.94),.14);                              // faded silver print, a little warm
+  c=mix(c,vec3(l)*vec3(1.03,1.,.94),.04);                              // faded silver print, a little warm
   // the light of the hour (lib/daylight): a multiply over the whole frame; at night the lights themselves (lantern
   // fire, the moon, fireflies) keep their brightness so they glow in the dark
   float lum=dot(c,vec3(.299,.587,.114));
