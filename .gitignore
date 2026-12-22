@@ -6,3 +6,5 @@ out/
 next-env.d.ts
 .env*
 .vercel
+scripts/dragon/work/
+scripts/dragon/__pycache__/

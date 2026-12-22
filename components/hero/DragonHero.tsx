@@ -45,6 +45,6 @@ export function DragonHero() {
       document.documentElement.classList.toggle('hero-on', getUI().ready && getUI().shot === 0 && f < 0.5); };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, [still]);
-  return still ? <img ref={img} className="hero-print" src="hero/print.jpg" alt="" /> : <canvas ref={cv} className="hero-print" aria-hidden="true" />;
+  return still ? <img ref={img} className="hero-print" src="hero/print.webp" alt="" /> : <canvas ref={cv} className="hero-print" aria-hidden="true" />;
 }
 

@@ -1,21 +1,29 @@
 # Hero: the living print
 
 Files
-- `public/hero/print.jpg`   the original print (put a new one here via the script below)
-- `public/hero/plate.jpg`   same print with the dragon painted out (inpainting), shown only in the few px the dragon uncovers
-- `public/hero/map.png`     R dragon alpha, G whiskers/mane weight, B water weight
+- `public/hero/print.jpg`   the original print, 1672x941; not loaded by the site, everything below is made from it
+- `public/hero/print.webp`  the same print redrawn at twice the size: this is what the hero shows
+- `public/hero/plate.jpg`   same print without the dragon, shown only in the few px the dragon uncovers
+- `public/hero/map.png`     R the dragon, cut out exactly (the blank it leaves in the paper), G whiskers/mane weight, B water weight
 - `public/hero/aux-map.png`     R cloud region, G depth for parallax, B position along the spine (0 head, 1 tail)
-- `public/hero/dragon.bin`  the 3D dragon (gzip, made by `scripts/dragon_model.py`, numpy only)
-- `lib/dragonPrint.ts`      the renderer (three.js): the sheet shader, the model's ink line and shadow, the tear
+- `public/hero/dragon.webp` every part of the drawn dragon, cut out and redrawn at four times the size: the skin of the model
+- `public/hero/dragon.bin`  the 3D dragon: the same parts lifted into relief (gzip)
+- `lib/dragonPrint.ts`      the renderer (three.js): the sheet shader, the shadow, the blank paper with the lines pressed into it, the tear
 - `lib/dragon3d.ts`         the model: loader, its printed material, the flight path (`Way`: place, back, scroll moment)
 - `components/hero/DragonHero.tsx`  React wrapper + caption cartouche, wired to the film's scroll
-- `scripts/hero_masks.py`   builds plate/map/aux from the single flat image
+- `scripts/hero_masks.py`   builds map/aux (and a first plate) from the single flat image
+- `scripts/dragon/`         builds the dragon out of the print: `python scripts/dragon/build.py` after hero_masks.py
 
 Regenerate after changing the image (same composition, any size):
     pip install numpy opencv-python
     python3 scripts/hero_masks.py path/to/original.png      # add --debug for overlays
 For a different composition, retrace SPINE / HEAD / ARM / WHISK / TAIL in the script (image pixels at 1672x941)
-and copy SPINE into lib/dragonPrint.ts.
+and copy SPINE into lib/dragonPrint.ts; the 3D dragon has its own tracing in scripts/dragon/trace.py.
+
+The 3D dragon
+- Nothing is modelled from imagination: head, mane, horns, arm and plume are the drawing itself in relief, so it can only be as good as the print.
+- Only the scales of the flank are drawn anew (scripts/dragon/scales.py), one by one in the print's manner: the body passes too close for the originals.
+- It was drawn from the side. Keep the head turned (TURN in lib/dragon3d.ts), never face on; the legs keep their drawn side to the reader.
 
 What works from one flat image
 - body wave along the spine, head turn, whiskers and mane, eye warmth: from the traced masks + plate
