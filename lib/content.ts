@@ -60,17 +60,17 @@ export const journey = [
 export const stack = ['Java, Spring Boot', 'PHP, Laravel', 'Python', 'TypeScript', 'React, Next.js', 'Node.js', 'PostgreSQL, MySQL', 'Docker', 'WebRTC', 'LLMs, RAG', 'Three.js, GLSL', 'GSAP'];
 
 // The film: each shot is a stretch of the camera's loop, [start, end) in 0..1
-export type Shot = { id: string; kanji: string; title: L; a: number; b: number; side: 'l' | 'r'; place?: L };
+export type Shot = { id: string; kanji: string; title: L; a: number; b: number; place?: L };
 const P0 = 0.25, PW = 0.055;
 export const shots: Shot[] = [
-  { id: 'open', kanji: '序', title: t('Opening', 'Abertura'), a: 0, b: 0.08, side: 'l' },
-  { id: 'about', kanji: '思', title: t('About', 'Sobre'), a: 0.08, b: 0.165, side: 'l' },
-  { id: 'gate', kanji: '門', title: t('The gate', 'O portal'), a: 0.165, b: P0, side: 'r' },
-  ...projects.map((p, i) => ({ id: p.id, kanji: p.kanji, title: p.name, a: P0 + i * PW, b: P0 + (i + 1) * PW, side: (i % 2 ? 'r' : 'l') as 'l' | 'r' })),
-  { id: 'process', kanji: '道', title: t('Process', 'Processo'), a: P0 + 8 * PW, b: 0.765, side: 'r' },
-  { id: 'journey', kanji: '歩', title: t('Experience', 'Trajetória'), a: 0.765, b: 0.85, side: 'l' },
-  { id: 'tools', kanji: '具', title: t('Tools', 'Ferramentas'), a: 0.85, b: 0.915, side: 'r' },
-  { id: 'contact', kanji: '縁', title: t('Contact', 'Contato'), a: 0.915, b: 1, side: 'l' },
+  { id: 'open', kanji: '序', title: t('Opening', 'Abertura'), a: 0, b: 0.08 },
+  { id: 'about', kanji: '思', title: t('About', 'Sobre'), a: 0.08, b: 0.165 },
+  { id: 'gate', kanji: '門', title: t('The gate', 'O portal'), a: 0.165, b: P0 },
+  ...projects.map((p, i) => ({ id: p.id, kanji: p.kanji, title: p.name, a: P0 + i * PW, b: P0 + (i + 1) * PW })),
+  { id: 'process', kanji: '道', title: t('Process', 'Processo'), a: P0 + 8 * PW, b: 0.765 },
+  { id: 'journey', kanji: '歩', title: t('Experience', 'Trajetória'), a: 0.765, b: 0.85 },
+  { id: 'tools', kanji: '具', title: t('Tools', 'Ferramentas'), a: 0.85, b: 0.915 },
+  { id: 'contact', kanji: '縁', title: t('Contact', 'Contato'), a: 0.915, b: 1 },
 ];
 export const shotAt = (u: number) => { const x = ((u % 1) + 1) % 1; return Math.max(0, shots.findIndex((s) => x >= s.a && x < s.b)); };
 export const shotMid = (i: number) => (shots[i].a + shots[i].b) / 2;

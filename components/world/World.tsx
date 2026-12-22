@@ -9,54 +9,34 @@ import { shots, shotMid, projects, stack } from '@/lib/content';
 import { P, NOISE, printMaterial, solidMat, leafMat, grassMat, groundMat, waterMat, mountainMat, skyMat } from './print';
 import { DAY, day, setHour } from '@/lib/daylight';
 import { heightAt, groundSectors, riverGeometry, mountainWedge, SECTORS, WEDGES, pathGap, waterGap, noise, rng, GROUND } from '@/lib/terrain';
-import { river, things } from '@/lib/river';
+import { river, things, STAND } from '@/lib/river';
 import * as B from '@/lib/build';
 import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
 import { paintLater, gpu, setImage, build, buildLeft } from '@/lib/idle';
 
 const v = () => new THREE.Vector3();
 const idx = (id: string) => shots.findIndex((s) => s.id === id);
-const sideOf = (i: number) => (shots[i].side === 'l' ? 1 : -1); // text on the left -> subject on the right
 
-/* where each shot's subject stands; the camera turns toward it as it passes */
-export const subjects: THREE.Vector3[] = shots.map((s, i) => {
-  const m = shotMid(i);
-  if (s.id === 'gate') return at(m + 0.024).setY(6); // far enough ahead that the whole torii fits a level view
-  if (s.id === 'process') return spot(m, sideOf(i) * 16, 0.014, 1.5);
-  if (s.id === 'contact') return at(m + 0.05).add(tangent(m).multiplyScalar(560)).setY(60);
-  if (s.id === 'open' || s.id === 'about') return at(m + 0.03).add(right(m).multiplyScalar(sideOf(i) * 40)).setY(14);
-  if (s.id === 'tools') return spot(m, sideOf(i) * 26, 0.024, 7);
-  return spot(m, sideOf(i) * 10, 0.01, 7);
-});
-
-/* ---------- camera ---------- */
+/* ---------- camera: a dolly on rails ----------
+   It keeps one height and one level gaze straight down the path. Nothing makes it nod, swing or lean: not the subject of
+   a shot (the subject is placed where that gaze frames it, right of the words), not the speed of the scroll. On a phone
+   the frame is too narrow for that, so there the gaze is turned to the right by LOOK, the same for every project, and a
+   little lower all the way, which lifts the subject clear of the words below it. */
+const LOOK: Record<string, number> = { open: 7, about: 12, gate: 4, process: 20, journey: 12, tools: 21, contact: 9 }, WORK = 20; // degrees, at the middle of each shot
+const looks = [[0, 0], ...shots.map((s, i) => [shotMid(i), LOOK[s.id] ?? WORK]), [1, 0]];
+const lookAside = (u: number) => { let i = 0; while (u > looks[i + 1][0]) i++; const [a, p] = looks[i], [b, q] = looks[i + 1], t = (u - a) / (b - a); return p + (q - p) * t * t * (3 - 2 * t); };
 function Rig() {
   const { camera, size } = useThree();
-  const p = useMemo(v, []), ah = useMemo(v, []), lk = useMemo(v, []), sm = useMemo(v, []);
-  const roll = useRef(0);
-  const rgt = useMemo(v, []), sub = useMemo(v, []);
+  const p = useMemo(v, []), tg = useMemo(v, []), rgt = useMemo(v, []), hand = useRef(0);
   useFrame((_, dt) => {
-    const cam = camera as THREE.PerspectiveCamera, u = film.u;
+    const cam = camera as THREE.PerspectiveCamera, u = film.u, narrow = size.width < 820;
     timeline.onU?.(u);
-    // the gaze runs along the path ahead, always at eye height: no nodding up at a gate or down at the ground
-    at(u, p); at(u + 0.02, ah); ah.y = p.y + tune.camHeight - 0.5;
-    let best = 0, w = 0;
-    shots.forEach((s, i) => { const m = shotMid(i), half = (s.b - s.a) / 2; const d = Math.abs(((u - m + 1.5) % 1) - 0.5) / half; const k = Math.max(0, 1 - d * d); if (k > w) { w = k; best = i; } });
-    // only turn toward a subject that is still ahead; as the camera reaches and passes it (the gate), let go smoothly
-    const tg = tangent(u), toS = subjects[best].clone().sub(p); const dist = toS.length(); toS.normalize();
-    const ahead = Math.max(0, Math.min(1, (toS.dot(tg) - 0.25) / 0.45)) * Math.min(1, dist / 18);
-    // it turns toward the shot's subject only sideways (the subject's height is ignored), and only partly
-    sub.set(subjects[best].x, ah.y, subjects[best].z);
-    lk.copy(ah).lerp(sub, w * (size.width < 820 ? 0.92 : tune.lookPull) * ahead); // a phone's frame is narrow: it has to face the subject
-    sm.lerp(lk, 1 - Math.exp(-dt * tune.lookLag));
-    right(u, rgt);
-    cam.position.set(p.x + film.mx * tune.camSway + rgt.x * tune.offX, p.y + tune.camHeight + tune.offY - film.my * 1.2, p.z + rgt.z * tune.offX);
-    cam.position.addScaledVector(tangent(u), tune.offZ);
-    cam.lookAt(sm);
-    roll.current += (-film.vel * tune.roll - roll.current) * (1 - Math.exp(-dt * 4)); cam.rotateZ(roll.current + tune.dutch);
-    const fov = (size.width < 820 ? tune.fovPhone : tune.fovDesk) + tune.fovAdd; if (Math.abs(cam.fov - fov) > 0.1) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    at(u, p); tangent(u, tg); right(u, rgt); hand.current += (film.mx - hand.current) * (1 - Math.exp(-dt * 4)); // the mouse only slides it a little sideways
+    cam.position.copy(p).addScaledVector(rgt, hand.current * tune.camSway + tune.offX).addScaledVector(tg, tune.offZ); cam.position.y += tune.camHeight + tune.offY;
+    const aside = narrow ? lookAside(((u % 1) + 1) % 1) * Math.PI / 180 : 0;
+    cam.rotation.set(narrow ? -0.075 : -0.017, Math.atan2(-tg.x, -tg.z) - aside, tune.dutch, 'YXZ');
+    const fov = (narrow ? tune.fovPhone : tune.fovDesk) + tune.fovAdd; if (Math.abs(cam.fov - fov) > 0.1) { cam.fov = fov; cam.updateProjectionMatrix(); }
   });
-  useEffect(() => { sm.copy(subjects[0]); }, [sm]);
   return null;
 }
 
@@ -81,10 +61,10 @@ function Sky() {
     gl.shadowMap.autoUpdate = false; if (tickN.current++ % 2 === 0) gl.shadowMap.needsUpdate = true;
     setHour(film.u); P.uTime.value = clock.elapsedTime; P.uCam.value.copy(camera.position); P.uGust.value += (film.vel - P.uGust.value) * 0.06;
     domeRef.current.position.copy(camera.position);
-    // the sun and the moon keep ahead of the traveller, behind the mountains, one each side of the way
+    // the sun and the moon keep ahead of the traveller, behind the mountains, a little to the right of the way: in the clear, between the words and the subject
     tangent(film.u, o.f).setY(0).normalize(); right(film.u, o.r); const c = camera.position;
     camera.getWorldDirection(o.g).setY(0).normalize(); o.g.multiplyScalar(0.7).addScaledVector(o.f, 0.3).normalize(); // partly with the gaze, so a turn of the head does not lose it
-    sun.current.position.copy(c).addScaledVector(o.g, 1290).addScaledVector(o.r, -330).setY(day.sun); sun.current.lookAt(c); sun.current.visible = day.sun > -120; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.5;
+    sun.current.position.copy(c).addScaledVector(o.g, 1290).addScaledVector(o.r, 140).setY(day.sun); sun.current.lookAt(c); sun.current.visible = day.sun > -120; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.5;
     moon.current.position.copy(c).addScaledVector(o.f, 1290).addScaledVector(o.r, 170).setY(455); moon.current.lookAt(c); moon.current.visible = day.night > 0.01;
     o.sd.copy(sun.current.position).sub(c).normalize(); o.md.copy(moon.current.position).sub(c).normalize(); DAY.uSunDir.value.copy(o.sd).lerp(o.md, Math.min(1, day.night * 1.4)).normalize();
     // the light comes from the sun's side, a little lower at the ends of the day so the shadows stretch
@@ -109,14 +89,20 @@ type Spot = { k: string; p: THREE.Vector3; s: number; ry: number };
 const setPieces: Spot[] = [];
 const put = (k: string, u: number, side: number, s: number, ry?: number) => { const p = spot(u, side, 0, 0); p.y = heightAt(p.x, p.z); setPieces.push({ k, p, s, ry: ry ?? Math.atan2(at(u - 0.03).x - p.x, at(u - 0.03).z - p.z) }); };
 const mid = (id: string) => shotMid(idx(id));
-/* the hero props, placed by hand for the frames they appear in */
-put('pagoda', mid('open') + 0.072, 62, 1.15); put('sakura1', mid('open') + 0.036, 31, 1.3); 
-put('hall', mid('about') + 0.062, 58, 1.1); put('maple0', mid('about') + 0.024, 30, 1.2); put('pine1', mid('about') + 0.03, -20, 1.15); put('maple1', mid('about') + 0.05, 40, 1.35);
-put('sakura2', mid('gate') + 0.034, -15, 1.2); put('sakura0', mid('gate') + 0.036, 32, 1.2); put('pagoda', mid('gate') + 0.1, -58, 1.1);
-put('maple2', mid('process') + 0.03, 30, 1.25); put('bamboo0', mid('process') + 0.04, -20, 1);
-put('hall', mid('journey') + 0.075, -52, 1.1); put('maple0', mid('journey') + 0.03, -19, 1.15); put('pagoda', mid('journey') + 0.09, 66, 1.2);
-put('sakura1', mid('tools') + 0.045, 34, 1.2); put('bamboo1', mid('tools') + 0.05, -36, 1.1);
-put('sakura2', mid('contact') + 0.028, 34, 1.25); put('pine0', mid('contact') + 0.022, -20, 1.2); put('hall', mid('contact') + 0.07, 60, 1);
+/* the hero props, placed by hand for the frames they appear in: `far` units ahead of the camera in the middle of the shot,
+   at `x` across the frame (-1 left edge, 1 right edge; the words cover -0.8..0), stepping aside if that is the path or the river */
+const stage = (k: string, id: string, far: number, x: number, s: number) => {
+  const u = mid(id), p = at(u), r = right(u), q = v(); let o = x * 0.718 * far;
+  for (let n = 0; n < 40; n++, o += Math.sign(x) * 1.5) { q.copy(p).addScaledVector(tangent(u), far).addScaledVector(r, o); if (pathGap(q.x, q.z) > 13 && waterGap(q.x, q.z) > 4) break; }
+  q.y = heightAt(q.x, q.z); setPieces.push({ k, p: q, s, ry: Math.atan2(p.x - q.x, p.z - q.z) });
+};
+stage('pagoda', 'open', 150, 0.62, 1.15); stage('maple0', 'open', 74, 0.78, 1.25); stage('sakura1', 'open', 92, 0.42, 1.25);
+stage('hall', 'about', 105, 0.62, 1.1); stage('maple0', 'about', 62, 0.8, 1.2); stage('sakura0', 'about', 88, 0.34, 1.2);
+stage('sakura2', 'gate', 56, -0.95, 1.2); stage('sakura0', 'gate', 60, 0.9, 1.2); stage('pagoda', 'gate', 150, 0.5, 1.1);
+stage('maple2', 'process', 92, 0.35, 1.25); stage('sakura1', 'process', 100, 0.8, 1.2);
+stage('hall', 'journey', 115, 0.4, 1.1); stage('maple0', 'journey', 60, -0.95, 1.15); stage('pagoda', 'journey', 150, 0.66, 1.2);
+stage('sakura1', 'tools', 74, -0.8, 1.2); stage('bamboo1', 'tools', 84, 0.95, 1.1);
+put('sakura2', mid('contact') + 0.028, 34, 1.25); put('pine0', mid('contact') + 0.022, -30, 1.2); put('hall', mid('contact') + 0.07, 60, 1);
 const bridges = [mid('about') + 0.03, 0.5, mid('process') + 0.052, mid('contact') + 0.034].map((u) => { // over the river, square to it
   const p = at(u); let b = 0, d = Infinity; river.forEach((q, i) => { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < d) { d = e; b = i; } }); const q = river[b], n = river[(b + 3) % river.length], o = river[(b - 3 + river.length) % river.length];
   return { p: new THREE.Vector3(q.x, GROUND - 0.1, q.z), ry: Math.atan2(n.x - o.x, n.z - o.z), span: q.w * 2 + 7 }; });
@@ -132,7 +118,7 @@ const groves: Spot[] = (() => {
     // things grow in groves: most of them near where one of their kind already stands
     const kin = out.filter((o) => o.k.startsWith(k)), base = k !== 'hall' && kin.length && r() < 0.55 ? kin[Math.floor(r() * kin.length)].p : null;
     const p = base ? new THREE.Vector3(base.x + (r() - 0.5) * 34, 0, base.z + (r() - 0.5) * 34) : spot(r(), (r() < 0.5 ? -1 : 1) * (sd[0] + Math.pow(r(), 1.4) * (sd[1] - sd[0])), 0, 0);
-    const gap = k === 'hall' ? 34 : 7.5; if (!free(p.x, p.z, near, k === 'hall' ? 14 : 3.5) || !blank(p.x, p.z) || out.some((o) => Math.hypot(o.p.x - p.x, o.p.z - p.z) < (o.k === 'pagoda' || o.k === 'hall' ? 17 : gap))) continue;
+    const gap = k === 'hall' ? 34 : 7.5; if (!free(p.x, p.z, near, k === 'hall' ? 14 : 3.5) || !blank(p.x, p.z) || out.some((o, i) => Math.hypot(o.p.x - p.x, o.p.z - p.z) < (o.k === 'pagoda' || o.k === 'hall' ? 17 : i < setPieces.length ? 14 : gap))) continue;
     p.y = heightAt(p.x, p.z); out.push({ k: k === 'hall' ? k : k + Math.floor(r() * 3), p, s: sz[0] + r() * (sz[1] - sz[0]), ry: r() * 6.28 }); c++; } });
   return out;
 })();
@@ -217,8 +203,8 @@ function Torii() {
 /* ---------- a hanging scroll in its brocade mount, under a little roof, for each project ---------- */
 let scrollGeo: { frame: THREE.BufferGeometry; sheet: THREE.BufferGeometry; rods: THREE.BufferGeometry } | null = null; // the eight frames are one model
 function Kakejiku({ pi }: { pi: number }) {
-  const pr = projects[pi], i = idx(pr.id), m = shotMid(i), side = sideOf(i);
-  const pos = spot(m, side * 10, 0.01, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
+  const pr = projects[pi], i = idx(pr.id), m = shotMid(i);
+  const pos = spot(m, ...STAND.work, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
   const texture = useMemo(() => { const t = new THREE.CanvasTexture(scrollPlaceholder(pi)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, []);
   const { camera } = useThree();
   // first a quick scroll (the character straight from the brush font) so it is never blank, then the full ink
@@ -252,7 +238,7 @@ function Kakejiku({ pi }: { pi: number }) {
 
 /* ---------- the process as a karesansui: raked sand and three stones, one for each step ---------- */
 function Garden() {
-  const i = idx('process'), m = shotMid(i), side = sideOf(i), pos = spot(m, side * 16, 0.014, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z);
+  const m = mid('process'), pos = spot(m, ...STAND.process, 0), ry = facing(m + STAND.process[1]) + Math.PI; // square to the path
   const d = useMemo(() => { const stones = [[-6, 0, 1.7, 1.25], [0, -1.5, 2.7, 1.75], [6.4, 0.3, 3.9, 2.3]]; return { stones, geo: B.gardenStones(stones),
     sand: printMaterial({ varyings: 'varying vec2 vP;', vertex: 'vP=position.xy;', head: 'uniform vec3 uS[3];', uniforms: { uS: { value: stones.map((s) => new THREE.Vector3(s[0], s[1], s[3] + 0.7)) } },
       body: `vec2 p=vec2(vP.x,-vP.y);float d=1e9;vec2 g=vec2(0.,1.);for(int k=0;k<3;k++){vec2 o=p-uS[k].xy;float q=length(o)-uS[k].z;if(q<d){d=q;g=normalize(o);}}
@@ -261,7 +247,7 @@ function Garden() {
         vec3 Nf=normalize(vec3(dir.x*s*.75,1.,dir.y*s*.75));N=normalize(N+(Nf-vec3(0.,1.,0.)));
         vec3 b=vec3(.74,.70,.60)*(.90+.12*sin(ph))*(.95+.1*n2(vP*9.));sun=sunAt(vW);gl_FragColor=vec4(air(printed(b,N,sun,vW),vW),1.);` }),
     tags: ['一', '二', '三'].map((ch) => faceMat(boardTex(128, 160, (x) => { x.fillStyle = '#e9dcc0'; x.fillRect(0, 0, 128, 160); x.fillStyle = '#141210'; x.font = '400 104px Brush, serif'; x.textAlign = 'center'; x.fillText(ch, 64, 116); }), 0.35)) }; }, []);
-  return <group position={[pos.x, GROUND + 0.05, pos.z]} rotation={[0, ry, 0]}>
+  return <group position={[pos.x, GROUND + 0.05, pos.z]} rotation={[0, ry, 0]} scale={0.86}>
     <mesh material={d.sand} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} receiveShadow><planeGeometry args={[27, 15]} /></mesh>
     <mesh geometry={d.geo} material={solidMat()} castShadow receiveShadow />
     {d.stones.map(([x, z, , w], k) => <mesh key={k} material={d.tags[k]} position={[x, 1.9, z + w + 1.67]}><planeGeometry args={[1.14, 1.42]} /></mesh>)}
@@ -271,7 +257,7 @@ function Garden() {
 /* ---------- stone lanterns with warm light: four mark the years, four more light the way through the night ---------- */
 function Lanterns() {
   const s = shots[idx('journey')];
-  const at8 = useMemo(() => [...[0, 1, 2, 3].map((k) => ({ u: s.a + (s.b - s.a) * (0.15 + k * 0.24) + 0.004, d: (k % 2 ? -1 : 1) * 7.5 })), { u: mid('tools') + 0.013, d: 5.2 }, { u: mid('tools') + 0.03, d: -7 }, { u: mid('contact') + 0.013, d: -6.2 }, { u: mid('contact') + 0.026, d: 6 }].map(({ u, d }) => { const p = spot(u, d, 0, 0); p.y = heightAt(p.x, p.z) - 0.05; return { p, ry: facing(u) + 0.25 }; }), [s]);
+  const at8 = useMemo(() => [...[0, 1, 2, 3].map((k) => ({ u: s.a + (s.b - s.a) * (0.15 + k * 0.24) + 0.004, d: (k % 2 ? -1 : 1) * 7.5 })), { u: mid('tools') + 0.014, d: -6.5 }, { u: mid('tools') + 0.042, d: 5.5 }, { u: mid('contact') + 0.013, d: -6.2 }, { u: mid('contact') + 0.026, d: 6 }].map(({ u, d }) => { const p = spot(u, d, 0, 0); p.y = heightAt(p.x, p.z) - 0.05; return { p, ry: facing(u) + 0.25 }; }), [s]);
   useEffect(() => at8.forEach((l, i) => P.uLamp.value[i].copy(l.p).add(new THREE.Vector3(0, 5.25, 0))), [at8]);
   const geo = useMemo(() => B.lantern(), []);
   const halo = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...DAY, uTime: P.uTime },
@@ -282,7 +268,7 @@ function Lanterns() {
 
 /* ---------- the tools, written on ema plaques on a shrine rack, with omamori below ---------- */
 function Ema() {
-  const i = idx('tools'), m = shotMid(i), pos = spot(m, sideOf(i) * 22, 0.024, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z), sm = solidMat();
+  const m = mid('tools'), pos = spot(m, ...STAND.tools, 0), look = at(m), ry = Math.atan2(look.x - pos.x, look.z - pos.z), sm = solidMat();
   const mats = useMemo(() => stack.map(() => { const t = new THREE.CanvasTexture(document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { t, m: faceMat(t, 0.7) }; }), []);
   useEffect(() => mats.forEach((mm, k) => paintLater(() => setImage(mm.t, emaArt(stack[k], 50 + k)))), [mats]);
   const g = useMemo(() => ({ rack: B.emaRack(), board: B.emaBoard(), charms: [PAL.jade, PAL.indigo, PAL.vermilion, PAL.sakura, PAL.gold, PAL.jade, PAL.vermilion].map((c) => B.omamori(c)) }), []);

@@ -10,11 +10,8 @@ export default function Tuner() {
     Camera: folder({
       camHeight: { value: tune.camHeight, min: -2, max: 12, step: 0.1, ...set('camHeight') },
       camSway: { value: tune.camSway, min: 0, max: 8, step: 0.1, ...set('camSway') },
-      lookPull: { value: tune.lookPull, min: 0, max: 1, step: 0.01, ...set('lookPull') },
-      lookLag: { value: tune.lookLag, min: 0.5, max: 10, step: 0.1, ...set('lookLag') },
       fovDesk: { value: tune.fovDesk, min: 25, max: 80, step: 1, ...set('fovDesk') },
       fovPhone: { value: tune.fovPhone, min: 35, max: 90, step: 1, ...set('fovPhone') },
-      roll: { value: tune.roll, min: 0, max: 0.3, step: 0.005, ...set('roll') },
     }),
     Print: folder({
       printLine: { value: tune.printLine, min: 0, max: 3, step: 0.05, ...set('printLine') },

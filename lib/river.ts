@@ -11,15 +11,17 @@ const base = (u: number) => 15 + Math.sin(u * Math.PI * 6) * 4 + Math.sin(u * Ma
 const half = (u: number) => 5 + Math.sin(u * Math.PI * 10 + 1) * 1.8 + Math.sin(u * Math.PI * 4) * 1.2;
 
 // the things that stand beside the path (as placed in components/world/World.tsx): the river bends round them
-const sideOf = (i: number) => (shots[i].side === 'l' ? 1 : -1);
+/** where the subject of a shot stands: to the right of the path, and how far ahead (in u) of the middle of its shot. The
+    words are always on the left of the frame and the subject always on the right, at the same place from one to the next */
+export const STAND: Record<'work' | 'process' | 'tools', [side: number, ahead: number]> = { work: [8.5, 0.0175], process: [14.8, 0.033], tools: [13.5, 0.027] };
 export const things: { x: number; z: number; r: number }[] = [];
 shots.forEach((s, i) => {
-  const m = shotMid(i), sd = sideOf(i);
+  const m = shotMid(i);
   const add = (q: { x: number; z: number }, r: number) => things.push({ x: q.x, z: q.z, r });
-  if (s.id === 'process') add(spot(m, sd * 16, 0.014), 15);
-  else if (s.id === 'tools') add(spot(m, sd * 22, 0.024), 12);
+  if (s.id === 'process') add(spot(m, ...STAND.process), 13);
+  else if (s.id === 'tools') add(spot(m, ...STAND.tools), 12);
   else if (s.id === 'journey') for (let k = 0; k < 4; k++) add(spot(s.a + (s.b - s.a) * (0.15 + k * 0.24), (k % 2 ? -1 : 1) * 7.5, 0.004), 3);
-  else if (!['open', 'about', 'gate', 'contact'].includes(s.id)) add(spot(m, sd * 10, 0.01), 6);
+  else if (!['open', 'about', 'gate', 'contact'].includes(s.id)) add(spot(m, ...STAND.work), 6);
 });
 /** river centreline and half width, sampled round the loop */
 const raw = Array.from({ length: N }, (_, i) => {

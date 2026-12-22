@@ -13,12 +13,12 @@ Next.js 16 (turbopack) · React 19 · TypeScript · three.js + @react-three/fibe
 - Static export for single-file hosting: `STATIC=1 npx next build` (next.config.mjs switches to `output: 'export'`).
 
 ## Concept
-A film: infinite camera on a closed CatmullRom loop (`lib/path.ts`) through a painted Japanese countryside, letterbox bars, old-film post effect, bilingual EN/PT (EN default), responsive. Scroll is infinite (Lenis). It never moves on its own (snapping was removed at his request).
+A film: infinite camera on a closed, level CatmullRom loop (`lib/path.ts`) through a painted Japanese countryside, letterbox bars, old-film post effect, bilingual EN/PT (EN default), responsive. Scroll is infinite (Lenis). It never moves on its own (snapping was removed at his request).
 
 Flow:
 1. Black loader, site starts only on click (`components/ui/Loader.tsx`). Music: WebAudio synth in `lib/flute.ts`, Chinese meditation style: guqin plucks with slides and harmonics, a xiao flute answering, a singing bowl, a faint drone, D yu-mode pentatonic (uses `public/audio/flute.mp3` if present).
 2. Smoke churn, ink opens (`lib/ink.ts`, WebGL2 fluid; also the cursor smoke and the click burst).
-3. **Hero print** (`components/hero/DragonHero.tsx`, `lib/dragonPrint.ts`): the dragon print animates (spine wave, head, whiskers, waves, clouds, parallax). On scroll the drawn dragon becomes a real 3D one in the same pose (`lib/dragon3d.ts`, built by `scripts/dragon/build.py` out of the drawing itself: every part cut out of the print, redrawn 4x and lifted into relief, into `public/hero/dragon.webp` + `dragon.bin`; a first, procedural model was rejected as ugly, so never go back to modelling it from scratch), leaves blank paper behind, comes at the camera, passes it and flies away over the valley while the sheet tears open onto the world. No black, no ink cut (he disliked it). All driven by scroll, reversible. Layers come from ONE flat image via `scripts/hero_masks.py` (see `components/hero/README.md`). The image is a modern ukiyo-e-style illustration the user supplied (not Hokusai) — don't credit Hokusai.
+3. **Hero print** (`components/hero/DragonHero.tsx`, `lib/dragonPrint.ts`): the dragon print animates (spine wave, head, whiskers, waves, clouds, parallax). On scroll the drawn dragon becomes a real 3D one in the same pose (`lib/dragon3d.ts`, built by `scripts/dragon/build.py` out of the drawing itself: every part cut out of the print, redrawn 4x and lifted into relief, into `public/hero/dragon.webp` + `dragon.bin`; a first, procedural model was rejected as ugly, so never go back to modelling it from scratch), leaves blank paper behind, comes at the camera, passes it, flies out over the valley while the sheet tears open onto the world, sweeps in front of Fuji and climbs out of the top of the sky, the whole body following. He never fades: he leaves the frame (the owner asked for it). No black, no ink cut (he disliked it). All driven by scroll, reversible. Layers come from ONE flat image via `scripts/hero_masks.py` (see `components/hero/README.md`). The image is a modern ukiyo-e-style illustration the user supplied (not Hokusai) — don't credit Hokusai.
 4. Brush prelude (`components/ui/Calligraphy.tsx`, `lib/brush.ts` bristle painter, `Brush3D.tsx` 3D fude): paints "Isaac Almeida", then アイザック (KanjiVG strokes, CC BY-SA 3.0 — keep attribution in `lib/kana.ts`), then stamps the hanko. Driven by scroll, reversible.
 5. Film: 15 shots (`lib/content.ts`): open, about, gate (torii), 8 projects on kakejiku scrolls, process (zen garden), journey (lanterns), tools (ema rack), contact (Fuji).
 6. Time of day (`lib/daylight.ts`): one lap of the camera is one day: dawn at the open, day through the projects, golden/sunset at process/journey, night (moon, stars, fireflies, lit lanterns) at tools/contact, dawn again at the loop seam. `setHour(film.u)` runs in `Sky`; every shader reads the `DAY` uniforms, and OldFilm multiplies the frame by `day.grade`. Edit the KEYS there to retune (sRGB hex; only `grade` is a raw multiplier).
@@ -32,6 +32,12 @@ Flow:
    - Nothing may be seen by the GPU for the first time while the reader scrolls (that is a pause of 150-300 ms). `Warmup` in `World.tsx` compiles the shaders on the driver's threads (for the composer's buffer: compiled for the screen they are thrown away and made again), uploads every model, runs one quick lap, and only then sets `film.warm`, which the loader waits for. `Rehearsal` in `Loader.tsx` does the same for the captions and the seal, unseen on the black. A new kind of caption or canvas goes in there too.
    - Canvases that are read back (`getImageData`) need `willReadFrequently: true`, or the first read waits half a second for the GPU.
    - The resolution follows the frame rate (`Pace` in `Film.tsx`, 0.7x to 1.5x).
+
+The camera is a dolly on rails (`Rig` in `World.tsx`; the owner asked for it: "a câmera tem que ser linear"):
+- One height all the way, no zigzag in the path, a level gaze straight down the path. Nothing makes it nod, swing, lean or turn to a subject. The mouse only slides it a little sideways.
+- The words are always on the left, the subject always on the right, at the same place from shot to shot, with the red sun in the gap. So a subject is framed by where it stands, not by the camera: `STAND` in `lib/river.ts` (scrolls, garden, ema rack; the river bends round them) and `stage(kind, shot, far, x, size)` in `World.tsx` for the trees and buildings of a shot (x = -1..1 across the frame).
+- The projects share one layout: they start at the same height, and a long name gets smaller (`--n`), never wider.
+- A phone is too narrow for the words beside the subject: there the gaze is turned right by `LOOK` (one angle for all the projects) and a little down, and the paper behind the words is as tall as they are (`--h`).
 
 Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; inside it `HERO = 0.5` belongs to the print and the flight (`TEAR` in `lib/dragonPrint.ts` says when the sheet opens; the `h` of each `Way` in `lib/dragon3d.ts` says where the dragon is), the rest to the brush.
 
@@ -48,7 +54,7 @@ Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; 
 - If analytics are wanted again, port them from `legacy-portfolio`.
 
 ## Dev tools (only loaded when the URL asks for them)
-- `?tune` — leva panel (`components/dev/Tuner.tsx`) over `lib/tune.ts`: camera height/sway/look pull/lag/FOV/roll, ink line, film grain, vignette, cursor smoke. "Copy values" puts JSON on the clipboard; paste the new defaults into `lib/tune.ts`.
+- `?tune` — leva panel (`components/dev/Tuner.tsx`) over `lib/tune.ts`: camera height/sway/FOV, ink line, film grain, vignette, cursor smoke. "Copy values" puts JSON on the clipboard; paste the new defaults into `lib/tune.ts`.
 - `?studio` — Theatre.js studio (`components/dev/theatre.ts`). Sheet "Camera", object "Offsets" (offX/offY/offZ/fovAdd/dutch). The timeline IS the film: position 0..10 s = one lap of the camera (u 0..1). Keyframe there, export the project state and save it as `lib/theatre-state.json`; when that file is non-empty the keyframes play in production too (studio UI still only with `?studio`). `@theatre/r3f` is not used: it needs fiber 8.
 - `?perf` — r3f-perf meter.
 

@@ -95,7 +95,9 @@ export function riverGeometry() {
 
 /* ---------- the mountains ---------- */
 const f0 = at(0), ft = tangent(0);
-export const FUJI = new THREE.Vector3(f0.x + ft.x * 790, 0, f0.z + ft.z * 790);
+// a little to the left of the way the opening looks, so that it is still in the frame at the tools and the contact
+const fd0 = Math.atan2(ft.x, ft.z) + 0.1;
+export const FUJI = new THREE.Vector3(f0.x + Math.sin(fd0) * 790, 0, f0.z + Math.cos(fd0) * 790);
 function peak(x: number, z: number) {
   const r = Math.hypot(x, z), fd = Math.hypot(x - FUJI.x, z - FUJI.z);
   // ridges: folded noise, sharp at the crest, each octave only roughening the high ground of the one before

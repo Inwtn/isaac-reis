@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 
-// The camera's loop: one long closed take through the valley. u in 0..1 goes once around.
+// The camera's loop: one long closed take through the valley, like a dolly on rails. u in 0..1 goes once around.
+// It is level all the way, and it only ever bends gently to the right: no hills, no zigzag, or the camera seems to walk.
+// It is nearly straight from the journey to the contact, so that Fuji stays ahead through the evening.
 const pts: THREE.Vector3[] = [];
-const K = 28;
+const K = 40, LEVEL = 4;
 for (let i = 0; i < K; i++) {
-  const a = (i / K) * Math.PI * 2;
-  const r = 230 + Math.sin(a * 3) * 38 + Math.cos(a * 5) * 14;
-  pts.push(new THREE.Vector3(Math.cos(a) * r, 3 + Math.sin(a * 4) * 2.4 + Math.cos(a * 2) * 1.5, Math.sin(a) * r));
+  const a = (i / K) * Math.PI * 2, t = a - 0.89 * Math.PI * 2;
+  const r = 235 * (1 - 0.105 * Math.cos(t * 2) - 0.039 * Math.cos(t * 3));
+  pts.push(new THREE.Vector3(Math.cos(a) * r, LEVEL, Math.sin(a) * r));
 }
 export const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
 export const LENGTH = curve.getLength();

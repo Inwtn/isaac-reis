@@ -44,7 +44,7 @@ void main(){
 
 export const FRAG = /* glsl */ `precision highp float;precision highp int;
 in vec3 vN,vW,vB;in vec2 vU,vP;in float vS,vG,vZ;flat in int vK;out vec4 o;
-uniform sampler2D uSkin,uSrc;uniform vec3 uEye,uLight,uHaze;uniform float uWake,uFade,uDrawn;
+uniform sampler2D uSkin,uSrc;uniform vec3 uEye,uLight,uHaze;uniform float uWake,uDrawn;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){
@@ -62,7 +62,7 @@ void main(){
   float nv=abs(dot(N,V)),px=.5*nv/max(fwidth(nv),1e-4),ln=clamp(46./vZ,1.1,5.5);if(vK<2||vK==3||vK==6)c=mix(c,vec3(.075,.068,.072),vG*(1.-smoothstep(ln-.6,ln+.6,px))*(1.-smoothstep(.30,.42,nv))*(vK<2?1.:.7));
   if(vK==3){vec2 e=vP-vec2(.79,1.955),f=vP-vec2(1.31,1.995);float g=exp(-dot(e,e)*190.)+.7*exp(-dot(f,f)*260.);c+=vec3(.62,.30,.04)*g*uWake*(.55+.45*c.r);}
   c=mix(c,uHaze,smoothstep(26.,170.,vZ)*.80);
-  o=vec4(c*a,a)*smoothstep(0.,.30,vG)*uFade;
+  o=vec4(c*a,a)*smoothstep(0.,.30,vG);
 }`;
 
 const sm = (a: number, b: number, h: number) => { const x = Math.max(0, Math.min(1, (h - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -91,7 +91,7 @@ export class Dragon3D {
   constructor() {
     this.tex = new THREE.DataTexture(this.data, N, 3, THREE.RGBAFormat, THREE.FloatType); const v = <T,>(value: T) => ({ value });
     this.u = { uSpine: v(this.tex), uTime: v(0), uGrow: v(0), uWind: v(0), uJaw: v(0), uTie: v(1), uHead: v(new THREE.Matrix4()), uMane: v(new THREE.Matrix4()), uLimb: v(Array.from({ length: 4 }, () => new THREE.Matrix4())), uEye: v(this.cam.position),
-      uSkin: v(null), uSrc: v(null), uDrawn: v(1), uLight: v(new THREE.Vector3(-0.34, 0.66, 0.67).normalize()), uHaze: v(new THREE.Color(0.86, 0.74, 0.70)), uWake: v(0), uFade: v(1) };
+      uSkin: v(null), uSrc: v(null), uDrawn: v(1), uLight: v(new THREE.Vector3(-0.34, 0.66, 0.67).normalize()), uHaze: v(new THREE.Color(0.86, 0.74, 0.70)), uWake: v(0) };
   }
   async load(file: Promise<Response>) {
     const raw = await (await file).arrayBuffer(), m = new Uint8Array(raw);
@@ -151,9 +151,12 @@ export class Dragon3D {
       { p: at(-0.20, 0.10, -5), up: [.1, 1, 0], h: 0.77 },           // out over the valley in wide curves
       { p: at(0.52, 0.34, -17), up: [-.3, 1, 0], h: 0.84 },
       { p: at(0.06, 0.48, -32), up: [.1, 1, 0], h: 0.92 },
-      { p: at(-0.36, 0.40, -52), up: [.2, 1, 0], h: 1.0 },
-      { p: at(0.12, 0.60, -110), up, h: 1.1 },
-      { p: at(0.05, 0.92, -260), up, h: 1.3 },
+      { p: at(-0.23, 0.20, -38), up: [.1, 1, 0], h: 0.96 },          // he sweeps low in front of Fuji and turns straight up:
+      { p: at(-0.37, 0.33, -41), up: [.9, .8, .1], h: 0.987 },       // he climbs out of the top of the sky, and all of him follows
+      { p: at(-0.31, 0.66, -43), up: [1, .1, .3], h: 1.02 },
+      { p: at(-0.12, 1.10, -45), up: [1, -.3, .3], h: 1.06 },
+      { p: at(0.02, 1.70, -47), up: [1, 0, .3], h: 1.105 },
+      { p: at(0.02, 3.10, -49), up: [1, 0, .3], h: 1.19 },
     ];
     this.curve = new THREE.CatmullRomCurve3(this.ways.map((w) => new THREE.Vector3(...w.p)), false, 'centripetal');
     this.ways[this.drawn.length - 2].h = 0.08;
@@ -195,7 +198,7 @@ export class Dragon3D {
   /** h: scroll progress of the print (1 = the brush starts, goes on to 1.3); t: seconds, for what never stops moving */
   pose(h: number, t: number) {
     const D = this.string(h, t), u = this.u, bind = this.bind!, free = sm(0.08, 0.30, h);
-    u.uTime.value = t; u.uGrow.value = sm(0.03, 0.15, h); u.uDrawn.value = 1 - sm(0.05, 0.19, h); u.uWind.value = free; u.uWake.value = sm(0.02, 0.2, h); u.uFade.value = 1 - sm(1.06, 1.18, h);
+    u.uTime.value = t; u.uGrow.value = sm(0.03, 0.15, h); u.uDrawn.value = 1 - sm(0.05, 0.19, h); u.uWind.value = free; u.uWake.value = sm(0.02, 0.2, h);
     const c = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), M = new THREE.Matrix4(), R = new THREE.Matrix4();
     // the head: near the reader it turns as TURN says, far away it follows the neck, but never shows itself end on
     this.basis(0, c, x, y, z); const eye = this.cam.position, sight = new THREE.Vector3().subVectors(c, eye).normalize();

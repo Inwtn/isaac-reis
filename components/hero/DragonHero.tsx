@@ -9,7 +9,7 @@ import { VERSION } from '@/lib/heroFiles';
    away over the valley, while the sheet it left tears open onto the film. All of it follows the scroll, both ways.
    Rendering stops while the loader is up, while the tab is hidden and once the dragon is out of sight. */
 export const HERO = 0.5; // share of the prelude scroll that belongs to the print; the brush starts after it
-const OUT = 1.2;         // the last of the dragon, over the first strokes of the brush
+const OUT = 1.2;         // by then all of the dragon has climbed out of the frame (`ways` in lib/dragon3d.ts), over the first strokes of the brush
 const progOf = (w: number) => Math.min(1.3, Math.max(0, w / HERO));
 
 export function DragonHero() {

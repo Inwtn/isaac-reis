@@ -72,10 +72,8 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 
 /* captions: the words of each shot, set in the frame beside its subject */
 .captions{position:fixed;left:0;right:0;top:var(--bar);bottom:var(--bar);z-index:5;pointer-events:none;display:flex;align-items:center;padding:0 6vw}
-.captions.r{justify-content:flex-end}
 .captions::before{content:'';position:absolute;top:0;bottom:0;width:76vw;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
-.captions.l::before{left:0;background:radial-gradient(60% 78% at 32% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
-.captions.r::before{right:0;background:radial-gradient(60% 78% at 58% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
+.captions::before{left:0;background:radial-gradient(60% 78% at 32% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
 .captions.on::before{opacity:1}
 .cap{position:relative;width:min(580px,42vw);pointer-events:auto;display:flex;gap:26px}
 .cap.open{width:min(900px,60vw)}
@@ -120,8 +118,9 @@ h3{font-size:clamp(54px,6.2vw,116px);line-height:.95;letter-spacing:-.012em}
   :root{--bar:6.5vh}
   .top{padding:0 5vw}.top .mark span{display:none}.top .right{gap:14px}
   .hud .reel,.hud .rec{display:none}.hud .slate{left:5vw}.hud .tc{right:5vw}
-  .captions,.captions.r{align-items:flex-end;justify-content:flex-start;padding:0 5vw 3vh}
-  .captions::before,.captions.l::before,.captions.r::before{left:0;right:0;width:auto;top:auto;bottom:0;height:72%;background:linear-gradient(to top,rgba(236,231,221,.94) 55%,transparent)}
+  .captions{align-items:flex-end;justify-content:flex-start;padding:0 5vw 3vh}
+  /* the paper behind the words is as tall as the words (--h, set in Captions.tsx), so they never lie on the dark roof of a scroll */
+  .captions::before{left:0;right:0;width:auto;top:auto;bottom:0;height:calc(var(--h,50vh) + 3vh + 96px);background:linear-gradient(to top,rgba(236,231,221,.94) calc(100% - 100px),transparent);transition:opacity 1.2s ease,height .7s var(--ease)}
   .cap,.cap.open{width:100%;gap:14px}
   .cap .vk{display:none}
   h1{font-size:17vw}h2{font-size:30px}h3{font-size:40px}.lede{font-size:17px;margin-top:12px}
@@ -154,7 +153,6 @@ h1.name .line+.line{padding-left:.55em}
 .index button.on b{opacity:1;transform:scale(1.3)}.index button.on .n{opacity:1}
 .index button:hover b{opacity:.9}
 .captions{padding-right:calc(6vw + 140px)}
-.captions.r{padding-right:calc(6vw + 150px)}
 .cols{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;margin-top:22px}
 .cols h4{font:400 11px var(--mono);letter-spacing:.06em;color:var(--gray);margin:0 0 8px}
 .cols h4:not(:first-child){margin-top:16px}
@@ -162,7 +160,11 @@ h1.name .line+.line{padding-left:.55em}
 .cols .role{font:400 15px/1.6 var(--sans);color:var(--ink);margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips span{font:400 11px var(--mono);border:1px solid rgba(20,18,16,.3);padding:4px 8px}
-.cap.recon,.cap.mneme,.cap.stream,.cap.lupa,.cap.sync,.cap.ordely,.cap.radar,.cap.lab{width:min(680px,48vw)}
+.cap .body{min-width:0}
+/* the projects keep one layout: they all start at the same height, and a long name gets smaller instead of wider */
+@media (min-width:821px){.cap.work{align-self:flex-start;margin-top:clamp(14px,12vh - 60px,8vh)}.cap.work h3{font-size:clamp(44px,min(7.2vw,72vw / var(--n)),132px)}}
+@media (min-width:821px) and (max-height:800px){.cap.work h3{font-size:clamp(44px,min(6.2vw,64vw / var(--n)),132px)}.cap.work .cols{margin-top:14px}.cap.work .links{margin-top:14px}}
+.cap.recon,.cap.mneme,.cap.stream,.cap.lupa,.cap.sync,.cap.ordely,.cap.radar,.cap.lab{width:min(680px,45vw)}
 .sound{display:flex;align-items:center;gap:9px;font:400 13px var(--sans)}
 .sound .eq{display:flex;align-items:flex-end;gap:2px;height:12px}
 .sound .eq i{width:2px;height:3px;background:currentColor}
@@ -171,7 +173,7 @@ h1.name .line+.line{padding-left:.55em}
 @keyframes eq{0%,100%{height:3px}50%{height:12px}}
 @media (max-width:820px){
   .index{display:none}
-  .captions,.captions.r{padding:0 5vw 3vh}
+  .captions{padding:0 5vw 3vh}
   .cols{grid-template-columns:1fr;gap:10px}.cols>div:first-child{display:none}
   .cap.recon,.cap.mneme,.cap.stream,.cap.lupa,.cap.sync,.cap.ordely,.cap.radar,.cap.lab{width:100%}
   h1.name{font-size:17vw}
@@ -252,6 +254,6 @@ html.inking,html.inking *{user-select:none!important;-webkit-user-select:none!im
 .links a:hover i{transform:translateX(5px)}
 @keyframes redraw{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
 .notes b{font:400 16px var(--brush);color:var(--seal);letter-spacing:0}
-@media (max-width:820px){.ptitle .wm{font-size:150px;opacity:.1}.meta .no b{font-size:28px}}
+@media (max-width:820px){.ptitle .wm{font-size:150px;opacity:.1}.meta .no b{font-size:28px}.meta .no{white-space:nowrap}.meta .no em{display:none}.meta .kind{text-align:right;letter-spacing:.14em}.cap.work h3{font-size:min(64px,138vw / var(--n))}}
 /* the Fell types are cut light: a hair of extra ink, like a heavy impression on soft paper */
 h2,h3,.steps strong,.time strong{-webkit-text-stroke:.014em currentColor}

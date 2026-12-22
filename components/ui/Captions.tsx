@@ -47,7 +47,7 @@ export function Captions({ go, rehearse }: { go: Go; rehearse?: number }) {
   </>;
   else if (pi >= 0) { const p = projects[pi]; body = <>
     <motion.div className="meta" variants={rise}><span className="no"><b aria-hidden="true">{NUM[pi]}</b>{lang === 'pt' ? 'Trabalho' : 'Work'} {String(pi + 1).padStart(2, '0')}<i>/</i>{String(projects.length).padStart(2, '0')}{p.year ? <em>{p.year}</em> : null}</span><span className="kind">{T(p.kind)}</span></motion.div>
-    <div className="ptitle"><span className="wm" aria-hidden="true">{p.kanji}</span><Words as="h3" text={T(p.name)} /></div>
+    <div className="ptitle" style={{ '--n': Math.max(...T(p.name).split(' ').map((w) => w.length)) } as React.CSSProperties}><span className="wm" aria-hidden="true">{p.kanji}</span><Words as="h3" text={T(p.name)} /></div>
     <motion.p className="lede" variants={rise}>{T(p.lede)}</motion.p>
     <motion.div className="cols" variants={rise}>
       <div><h4><span>仕組</span>{lang === 'pt' ? 'Como funciona' : 'How it works'}</h4><ul className="notes">{p.notes.map((n, k) => <li key={k}><b>{NUM[k]}</b>{T(n)}</li>)}</ul></div>
@@ -82,9 +82,9 @@ export function Captions({ go, rehearse }: { go: Go; rehearse?: number }) {
     </motion.div>
     <motion.p className="fin" variants={rise}>{lang === 'pt' ? '終. Continue rolando: o caminho recomeça.' : '終. Keep scrolling: the path starts again.'}</motion.p>
   </>;
-  return <div className={'captions ' + s.side + ' shot-' + s.id + (ready ? ' on' : '')}>
+  return <div className={'captions shot-' + s.id + (ready ? ' on' : '')}>
     <AnimatePresence mode="wait">
-      {ready && <motion.div key={s.id + lang} className={'cap ' + s.id} variants={box} initial="from" animate="in" exit="out">
+      {ready && <motion.div key={s.id + lang} ref={(e: HTMLDivElement | null) => { e?.parentElement?.style.setProperty('--h', e.offsetHeight + 'px'); }} className={'cap ' + s.id + (pi >= 0 ? ' work' : '')} variants={box} initial="from" animate="in" exit="out">
         <motion.span className="vk" variants={rise} aria-hidden="true">{s.kanji}</motion.span>
         <div className="body">{body}</div>
       </motion.div>}
