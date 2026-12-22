@@ -19,8 +19,10 @@ function Words({ text, as = 'h2', className }: { text: string; as?: 'h1' | 'h2' 
   </Tag>;
 }
 
-export function Captions({ go }: { go: Go }) {
-  const lang = useUI((s) => s.lang), shot = useUI((s) => s.shot), ready = useUI((s) => s.ready), writing = useUI((s) => s.writing);
+/** `rehearse`: the caption of that shot, shown now whatever the film is doing (see Rehearsal in Loader) */
+export function Captions({ go, rehearse }: { go: Go; rehearse?: number }) {
+  const lang = useUI((s) => s.lang), playing = useUI((s) => s.shot), on = useUI((s) => s.ready), pen = useUI((s) => s.writing);
+  const mock = rehearse !== undefined, shot = mock ? rehearse : playing, ready = mock || on, writing = !mock && pen;
   const s = shots[shot]; const T = (l: L) => l[lang];
   const pi = projects.findIndex((p) => p.id === s.id);
   const [copied, setCopied] = useState(false);

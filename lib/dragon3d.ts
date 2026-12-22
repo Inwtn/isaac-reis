@@ -93,8 +93,8 @@ export class Dragon3D {
     this.u = { uSpine: v(this.tex), uTime: v(0), uGrow: v(0), uWind: v(0), uJaw: v(0), uTie: v(1), uHead: v(new THREE.Matrix4()), uMane: v(new THREE.Matrix4()), uLimb: v(Array.from({ length: 4 }, () => new THREE.Matrix4())), uEye: v(this.cam.position),
       uSkin: v(null), uSrc: v(null), uDrawn: v(1), uLight: v(new THREE.Vector3(-0.34, 0.66, 0.67).normalize()), uHaze: v(new THREE.Color(0.86, 0.74, 0.70)), uWake: v(0), uFade: v(1) };
   }
-  async load(url: string) {
-    const raw = await fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); }), m = new Uint8Array(raw);
+  async load(file: Promise<Response>) {
+    const raw = await (await file).arrayBuffer(), m = new Uint8Array(raw);
     // gzip inside the file (hosts do not compress .bin); a server that unpacked it on the way is fine too
     const b = m[0] === 0x1f && m[1] === 0x8b ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
     const dv = new DataView(b), n = dv.getUint32(4, true), ni = dv.getUint32(8, true), nj = dv.getUint32(12, true); let o = 20;

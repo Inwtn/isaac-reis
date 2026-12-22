@@ -18,8 +18,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 // right-hand side of the path at u
 export const right = (u: number, out = new THREE.Vector3()) => tangent(u, out).cross(UP).normalize();
 
+const A = new THREE.Vector3(), B = new THREE.Vector3();
 // a spot beside the path: ahead by `ahead` (in u), to the side by `side` units, at height y
 export function spot(u: number, side: number, ahead = 0.012, y = 0) {
-  const p = at(u + ahead), r = right(u + ahead);
+  const t = curve.getUtoTmapping(wrap(u + ahead), null!), p = curve.getPoint(t, A), r = curve.getTangent(t, B).cross(UP).normalize(); // the length along the curve is looked up once for both
   return new THREE.Vector3(p.x + r.x * side, y, p.z + r.z * side);
 }

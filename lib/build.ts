@@ -272,7 +272,7 @@ export const lily = () => blades(3, 0.3, [0.75, 1.2], 0.02, 0.1, '#35562a', '#5f
 
 /* ---------- the painted sprigs on the leaf cards: red channel = light and dark inside the sprig, alpha = its shape ---------- */
 export function sprig(kind: Species) {
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!, r = rng({ sakura: 3, plum: 5, maple: 7, pine: 11, bamboo: 13 }[kind]);
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true })!, r = rng({ sakura: 3, plum: 5, maple: 7, pine: 11, bamboo: 13 }[kind]);
   const g = (v: number) => `rgb(${v},${v},${v})`;
   const flower = (cx: number, cy: number, R: number, v: number) => { x.save(); x.translate(cx, cy); x.rotate(r() * 6.28); x.scale(1, 0.65 + r() * 0.35); for (let i = 0; i < 5; i++) { x.rotate(6.283 / 5); x.fillStyle = g(v - r() * 26); x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(-R * 0.62, -R * 0.4, -R * 0.42, -R, 0, -R * 0.86); x.bezierCurveTo(R * 0.42, -R, R * 0.62, -R * 0.4, 0, 0); x.fill(); } x.fillStyle = g(70); x.beginPath(); x.arc(0, 0, R * 0.17, 0, 7); x.fill(); x.restore(); };
   const leaf = (cx: number, cy: number, R: number, v: number) => { x.save(); x.translate(cx, cy); x.rotate(r() * 6.28); x.scale(1, 0.7 + r() * 0.3); x.fillStyle = g(v); for (let i = -3; i <= 3; i++) { const a = i * 0.6, l = R * (1 - Math.abs(i) * 0.14); x.save(); x.rotate(a); x.beginPath(); x.moveTo(0, R * 0.12); x.quadraticCurveTo(-R * 0.17, -l * 0.45, 0, -l); x.quadraticCurveTo(R * 0.17, -l * 0.45, 0, R * 0.12); x.fill(); x.restore(); } x.restore(); };

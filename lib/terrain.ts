@@ -25,26 +25,27 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 type P = { x: number; z: number; w: number };
 const rail: P[] = Array.from({ length: N }, (_, i) => { const p = at(i / N); return { x: p.x, z: p.z, w: 0 }; });
 const lut = (pts: P[]) => { const t = new Int16Array(1024); for (let k = 0; k < 1024; k++) { const a = (k / 1024) * TAU, cx = Math.cos(a), cz = Math.sin(a); let b = -2, bi = 0; pts.forEach((p, i) => { const d = (p.x * cx + p.z * cz) / Math.hypot(p.x, p.z); if (d > b) { b = d; bi = i; } }); t[k] = bi; } return t; };
-const railLut = lut(rail), riverLut = lut(river);
+// flat arrays: this is asked about a million times while the valley is built
+const col3 = (pts: P[], table: Int16Array) => ({ x: Float64Array.from(pts, (p) => p.x), z: Float64Array.from(pts, (p) => p.z), w: Float64Array.from(pts, (p) => p.w), table });
+type Curve = ReturnType<typeof col3>;
+const railC = col3(rail, lut(rail)), riverC = col3(river, lut(river));
 /** distance to the curve minus its half width there (negative: inside) */
-function gap(pts: P[], table: Int16Array, x: number, z: number) {
-  const a = (Math.atan2(z, x) / TAU + 1) % 1, i0 = table[Math.floor(a * 1024) & 1023]; let best = Infinity, bi = 0;
-  for (let k = -36; k <= 36; k += 2) { const i = (i0 + k + N) % N, p = pts[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bi = i; } }
-  let out = Infinity;
-  for (let k = -2; k < 2; k++) {
-    const p = pts[(bi + k + N) % N], q = pts[(bi + k + 1 + N) % N], ex = q.x - p.x, ez = q.z - p.z;
-    const t = Math.min(1, Math.max(0, ((x - p.x) * ex + (z - p.z) * ez) / (ex * ex + ez * ez || 1)));
-    out = Math.min(out, Math.hypot(p.x + ex * t - x, p.z + ez * t - z) - mix(p.w, q.w, t));
+function gap(c: Curve, x: number, z: number) {
+  const X = c.x, Z = c.z, W = c.w, a = (Math.atan2(z, x) / TAU + 1) % 1; let best = Infinity, bi = 0, i = c.table[Math.floor(a * 1024) & 1023] - 36; if (i < 0) i += N;
+  for (let k = 0; k < 37; k++) { const dx = X[i] - x, dz = Z[i] - z, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } i += 2; if (i >= N) i -= N; }
+  let out = Infinity, p = bi - 2; if (p < 0) p += N;
+  for (let k = 0; k < 4; k++) {
+    const q = p + 1 === N ? 0 : p + 1, px = X[p], pz = Z[p], ex = X[q] - px, ez = Z[q] - pz; let t = ((x - px) * ex + (z - pz) * ez) / (ex * ex + ez * ez || 1); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = px + ex * t - x, dz = pz + ez * t - z, d = Math.sqrt(dx * dx + dz * dz) - (W[p] + (W[q] - W[p]) * t); if (d < out) out = d; p = q;
   }
   return out;
 }
-export const pathGap = (x: number, z: number) => gap(rail, railLut, x, z);
-export const waterGap = (x: number, z: number) => gap(river, riverLut, x, z);
+export const pathGap = (x: number, z: number) => gap(railC, x, z);
+export const waterGap = (x: number, z: number) => gap(riverC, x, z);
 
-/** ground height; `out` receives the distance to the path and to the water, which the ground shader also needs */
-export function heightAt(x: number, z: number, out?: { p: number; r: number }) {
-  const p = pathGap(x, z), r = waterGap(x, z); if (out) { out.p = p; out.r = r; }
-  let flat = 1; for (const t of things) { const d = Math.hypot(t.x - x, t.z - z); if (d < t.r + 16) flat = Math.min(flat, sstep(t.r + 2, t.r + 16, d)); }
+/** ground height, from the distance to the path (p) and to the water (r) when the caller already knows them */
+export function heightAt(x: number, z: number, p = pathGap(x, z), r = waterGap(x, z)) {
+  let flat = 1; for (const t of things) { const dx = Math.abs(t.x - x), dz = Math.abs(t.z - z), R = t.r + 16; if (dx < R && dz < R) { const d = Math.sqrt(dx * dx + dz * dz); if (d < R) flat = Math.min(flat, sstep(t.r + 2, R, d)); } }
   const away = sstep(26, 105, p) * sstep(5, 45, r) * flat;
   let h = GROUND + (fbm(x * 0.045, z * 0.045, 3) - 0.5) * 1.5 * sstep(3, 16, p) * flat;
   h += away * Math.pow(fbm(x * 0.0085 + 3, z * 0.0085 + 8), 1.7) * 34;
@@ -52,25 +53,32 @@ export function heightAt(x: number, z: number, out?: { p: number; r: number }) {
   return mix(h, WATER - 1.3, sstep(2.6, -2.4, r));
 }
 
+/** cosines and sines of a whole turn cut in n */
+const turn = (n: number) => [Float64Array.from({ length: n }, (_, a) => Math.cos((a / n) * TAU)), Float64Array.from({ length: n }, (_, a) => Math.sin((a / n) * TAU))];
+/** the triangles of a strip of a x r points: every sector is the same net, so they all share one (also on the GPU) */
+function grid(a: number, r: number) {
+  const o = new Uint16Array(a * (r - 1) * 6); let n = 0; for (let i = 0; i < a; i++) for (let j = 0; j < r - 1; j++) { const k = i * r + j; o[n++] = k; o[n++] = k + r; o[n++] = k + 1; o[n++] = k + 1; o[n++] = k + r; o[n++] = k + r + 1; }
+  return new THREE.BufferAttribute(o, 1);
+}
+
 /* ---------- the valley floor: rings round the origin, dense where the camera travels, in sectors so that only the ones in view are drawn ---------- */
 export const SECTORS = 40;
 export function groundSectors(shade: (x: number, z: number) => number) {
   const rad: number[] = []; for (let r = 4; r < 132; r += 14) rad.push(r); for (let r = 132; r < 312; r += 1.7) rad.push(r); for (let r = 312; r <= 470; r += 9) rad.push(r);
-  const A = 24, total = SECTORS * A, R = rad.length, H = new Float32Array(total * R), D = new Float32Array(total * R * 3), have = new Uint8Array(total), o = { p: 0, r: 0 };
-  const column = (q: number) => { const a = (q + total) % total; if (have[a]) return a; have[a] = 1; const c = Math.cos((a / total) * TAU), s = Math.sin((a / total) * TAU);
-    for (let j = 0; j < R; j++) { const x = c * rad[j], z = s * rad[j], k = a * R + j; H[k] = heightAt(x, z, o); D[k * 3] = o.p; D[k * 3 + 1] = o.r; D[k * 3 + 2] = shade(x, z); } return a; };
-  const P = (a: number, j: number, v: THREE.Vector3) => { const aa = column(a), t = (aa / total) * TAU; return v.set(Math.cos(t) * rad[j], H[aa * R + j], Math.sin(t) * rad[j]); };
+  const A = 24, total = SECTORS * A, R = rad.length, H = new Float32Array(total * R), D = new Float32Array(total * R * 3), have = new Uint8Array(total), [C, S] = turn(total), index = grid(A, R);
+  const column = (q: number) => { const a = (q + total) % total; if (have[a]) return a; have[a] = 1; const c = C[a], s = S[a];
+    for (let j = 0; j < R; j++) { const x = c * rad[j], z = s * rad[j], k = a * R + j, p = pathGap(x, z), r = waterGap(x, z); H[k] = heightAt(x, z, p, r); D[k * 3] = p; D[k * 3 + 1] = r; D[k * 3 + 2] = shade(x, z); } return a; };
+  const P = (a: number, j: number, v: THREE.Vector3) => { const aa = column(a); return v.set(C[aa] * rad[j], H[aa * R + j], S[aa] * rad[j]); };
   const n = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   return (s: number) => {
-    const V = (A + 1) * R, pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), d = new Float32Array(V * 3), idx: number[] = [];
+    const V = (A + 1) * R, pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), d = new Float32Array(V * 3);
     for (let i = 0; i <= A; i++) for (let j = 0; j < R; j++) {
       const a = s * A + i, k = i * R + j; P(a, j, v1).toArray(pos, k * 3); const src = ((a % total) * R + j) * 3;
       P(a + 1, j, v1); P(a - 1, j, v2); P(a, Math.min(R - 1, j + 1), v3); P(a, Math.max(0, j - 1), v4);
       n.crossVectors(v1.sub(v2), v3.sub(v4)).normalize(); if (n.y < 0) n.negate(); n.toArray(nor, k * 3);
       d[k * 3] = D[src]; d[k * 3 + 1] = D[src + 1]; d[k * 3 + 2] = D[src + 2];
-      if (i < A && j < R - 1) idx.push(k, k + R, k + 1, k + 1, k + R, k + R + 1);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aD', new THREE.BufferAttribute(d, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aD', new THREE.BufferAttribute(d, 3)); g.setIndex(index); g.computeBoundingSphere(); return g;
   };
 }
 
@@ -105,12 +113,12 @@ function peak(x: number, z: number) {
 export const WEDGES = 36;
 export function mountainWedge() {
   const A = 1080, rad: number[] = []; for (let r = 400; r < 760; r += 8.5) rad.push(r); for (let r = 760; r <= 1240; r += 13) rad.push(r);
-  const R = rad.length, per = A / WEDGES, cols: (Float32Array | undefined)[] = [];
-  const col = (q: number) => { const a = (q + A) % A; if (cols[a]) return cols[a]!; const t = (a / A) * TAU, c = Math.cos(t), s = Math.sin(t), h = new Float32Array(R); for (let j = 0; j < R; j++) h[j] = peak(c * rad[j], s * rad[j]); return (cols[a] = h); };
-  const P = (a: number, j: number, v: THREE.Vector3) => { const t = (((a + A) % A) / A) * TAU; return v.set(Math.cos(t) * rad[j], col(a)[j], Math.sin(t) * rad[j]); };
+  const R = rad.length, per = A / WEDGES, cols: (Float32Array | undefined)[] = [], [C, S] = turn(A), index = grid(per, R);
+  const col = (q: number) => { const a = (q + A) % A; if (cols[a]) return cols[a]!; const c = C[a], s = S[a], h = new Float32Array(R); for (let j = 0; j < R; j++) h[j] = peak(c * rad[j], s * rad[j]); return (cols[a] = h); };
+  const P = (a: number, j: number, v: THREE.Vector3) => { const q = (a + A) % A; return v.set(C[q] * rad[j], col(a)[j], S[q] * rad[j]); };
   const n = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   return (w: number) => {
-    const pos = new Float32Array((per + 1) * R * 3), nor = new Float32Array((per + 1) * R * 3), idx: number[] = [];
-    for (let i = 0; i <= per; i++) for (let j = 0; j < R; j++) { const a = w * per + i, k = i * R + j; P(a, j, v1).toArray(pos, k * 3); P(a + 1, j, v1); P(a - 1, j, v2); P(a, Math.min(R - 1, j + 1), v3); P(a, Math.max(0, j - 1), v4); n.crossVectors(v1.sub(v2), v3.sub(v4)).normalize(); if (n.y < 0) n.negate(); n.toArray(nor, k * 3); if (i < per && j < R - 1) idx.push(k, k + R, k + 1, k + 1, k + R, k + R + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g; };
+    const pos = new Float32Array((per + 1) * R * 3), nor = new Float32Array((per + 1) * R * 3);
+    for (let i = 0; i <= per; i++) for (let j = 0; j < R; j++) { const a = w * per + i, k = i * R + j; P(a, j, v1).toArray(pos, k * 3); P(a + 1, j, v1); P(a - 1, j, v2); P(a, Math.min(R - 1, j + 1), v3); P(a, Math.max(0, j - 1), v4); n.crossVectors(v1.sub(v2), v3.sub(v4)).normalize(); if (n.y < 0) n.negate(); n.toArray(nor, k * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(index); g.computeBoundingSphere(); return g; };
 }

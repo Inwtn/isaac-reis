@@ -29,6 +29,9 @@ Flow:
    - `components/world/KeyLine.tsx`: the ink outline, found in the depth buffer (no duplicated outline meshes).
    - Placement is in `World.tsx`: `put(...)` for the hero props of each shot, then seeded scatter. `page` keeps dark things away from where the brush writes the name.
    - Heavy geometry goes through `build()` in `lib/idle.ts`, in slices behind the loader. Never build it in one go in a `useMemo`: it freezes the opening.
+   - Nothing may be seen by the GPU for the first time while the reader scrolls (that is a pause of 150-300 ms). `Warmup` in `World.tsx` compiles the shaders on the driver's threads (for the composer's buffer: compiled for the screen they are thrown away and made again), uploads every model, runs one quick lap, and only then sets `film.warm`, which the loader waits for. `Rehearsal` in `Loader.tsx` does the same for the captions and the seal, unseen on the black. A new kind of caption or canvas goes in there too.
+   - Canvases that are read back (`getImageData`) need `willReadFrequently: true`, or the first read waits half a second for the GPU.
+   - The resolution follows the frame rate (`Pace` in `Film.tsx`, 0.7x to 1.5x).
 
 Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; inside it `HERO = 0.5` belongs to the print and the flight (`TEAR` in `lib/dragonPrint.ts` says when the sheet opens; the `h` of each `Way` in `lib/dragon3d.ts` says where the dragon is), the rest to the brush.
 

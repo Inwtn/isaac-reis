@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Dragon3D } from './dragon3d';
+import { heroFile } from './heroFiles';
 
 /* The hero print, brought to life.
    Inputs (public/hero, all made from the single flat print):
-     print.webp the print, redrawn at twice the size (scripts/dragon/)     plate.jpg  same print without the dragon
-     map.png    R dragon alpha, G loose (whiskers/mane), B water
-     aux-map.png    R cloud region, G depth (parallax), B position along the spine
+     print.webp the print, redrawn at twice the size (scripts/dragon/)     plate.webp same print without the dragon
+     map.webp   R dragon alpha, G loose (whiskers/mane), B water
+     aux-map.webp   R cloud region, G depth (parallax), B position along the spine
    At rest one fragment shader moves the flat print: the dragon is drawn from the original over the plate, displaced by
    a field that follows its spine, so the background is never dragged along. Every motion repeats every LOOP seconds.
    With the scroll the drawn dragon hands over to the model (lib/dragon3d.ts), in the same pose: it leaves blank paper
@@ -130,16 +131,19 @@ export class DragonPrint {
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const m = new THREE.Mesh(tri, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: this.u, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
     m.frustumCulled = false; this.sheet.add(m);
-    const base = opts.base ?? 'hero/', phone = Math.min(screen.width, screen.height) < 600;
-    const imgs = Promise.all(['print.webp', 'plate.jpg', 'map.png', 'aux-map.png', 'dragon.webp'].map((f, i) => load(base + f, phone ? [3344, 0, 0, 0, 4096][i] : 0))).then((all) => all.forEach((im, i) => {
+    const base = opts.base ?? 'hero/';
+    const imgs = Promise.all(['print.webp', 'plate.webp', 'map.webp', 'aux-map.webp', 'dragon.webp'].map(async (f, i) => {
+      const im = await load(f, base);
       const tx = new THREE.Texture(im); tx.flipY = false; tx.colorSpace = THREE.NoColorSpace; const mip = i === 0 || i === 2 || i === 4; tx.generateMipmaps = mip; tx.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; tx.anisotropy = i === 4 ? 4 : 1; tx.premultiplyAlpha = false; tx.needsUpdate = true;
       this.r.initTexture(tx); if (i === 4) this.dragon.u.uSkin.value = tx; else this.u[['uSrc', 'uPlate', 'uMap', 'uAux'][i]].value = tx; if (i === 0) this.dragon.u.uSrc.value = tx;
     }));
     // without the model the print still works: the sheet simply tears open
-    const model = this.dragon.load(base + 'dragon.bin').then((mesh) => { this.air.add(mesh); this.hasModel = true; }).catch((e) => console.warn('dragon', e));
+    const model = this.dragon.load(heroFile('dragon.bin', base)).then((mesh) => { this.air.add(mesh); this.hasModel = true; }).catch((e) => console.warn('dragon', e));
+    // the driver compiles the shaders on its own threads while the files are still arriving, so the page does not stop for them
+    this.r.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'; this.r.capabilities.getMaxAnisotropy(); // a question the driver only answers when idle: asked before it is given work
+    const paper = this.r.compileAsync(this.sheet, this.flat), body = model.then(() => this.r.compileAsync(this.air, this.dragon.cam));
     Promise.all([imgs, model]).then(async () => {
-      // the driver compiles the shaders on its own threads meanwhile, so the page does not stop for them
-      await Promise.all([this.r.compileAsync(this.air, this.dragon.cam), this.r.compileAsync(this.sheet, this.flat)]).catch(() => {});
+      await Promise.all([paper, body]).catch(() => {});
       // both programs and the geometry go to the GPU now, behind the loader, not on the first scroll
       this.ready = true; this.dirty = true; const f = this.flight; this.flight = 0.3; this.draw(); this.flight = f; this.draw();
       this.cv.dispatchEvent(new Event('printready'));
@@ -187,13 +191,11 @@ export class DragonPrint {
   dispose() { this.rt.dispose(); this.r.dispose(); this.r.forceContextLoss(); }
 }
 
-/** Decoded away from the page's own thread, and at half size (`half`: the width of the original) where the screen is a phone's. */
-async function load(src: string, half = 0): Promise<HTMLImageElement | ImageBitmap> {
-  try {
-    const r = await fetch(src); if (!r.ok) throw new Error(src);
-    const o: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (half) { o.resizeWidth = half / 2; o.resizeQuality = 'high'; }
-    return await createImageBitmap(await r.blob(), o);
-  } catch { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+/** Decoded away from the page's own thread. */
+async function load(f: string, base: string): Promise<HTMLImageElement | ImageBitmap> {
+  const blob = await (await heroFile(f, base)).blob();
+  try { return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
+  catch { return new Promise((res, rej) => { const im = new Image(), src = URL.createObjectURL(blob); im.onload = () => { res(im); setTimeout(() => URL.revokeObjectURL(src), 5000); }; im.onerror = rej; im.src = src; }); }
 }
 
 function resampleSpine() {

@@ -11,6 +11,7 @@ export const film = {
   write: 0,      // the brush prelude, 0..1
   moved: 0,      // when the scroll last moved (performance.now()), so heavy work can wait for a still moment
   heroReady: false, // the hero print's images are on the GPU (the loader waits for it, or the world shows through the empty canvas)
+  warm: false,   // the world's shaders are compiled and its models are on the GPU: until then it draws nothing (see Warmup in World.tsx)
   veiled: true,  // the 3D world is hidden (loader, hero print on top): it does not need to render, and heavy work must not stall the print
 };
 

@@ -4,10 +4,14 @@ Files
 - `public/hero/print.jpg`   the original print, 1672x941; not loaded by the site, everything below is made from it
 - `public/hero/print.webp`  the same print redrawn at twice the size: this is what the hero shows
 - `public/hero/plate.jpg`   same print without the dragon, shown only in the few px the dragon uncovers
-- `public/hero/map.png`     R the dragon, cut out exactly (the blank it leaves in the paper), G whiskers/mane weight, B water weight
+- `public/hero/map.png`, `aux-map.png`   the masters of the maps below: R the dragon, cut out exactly (the blank it leaves in the paper), G whiskers/mane weight, B water weight
 - `public/hero/aux-map.png`     R cloud region, G depth for parallax, B position along the spine (0 head, 1 tail)
 - `public/hero/dragon.webp` every part of the drawn dragon, cut out and redrawn at four times the size: the skin of the model
 - `public/hero/dragon.bin`  the 3D dragon: the same parts lifted into relief (gzip)
+- `public/hero/*.webp`      what the page downloads (`scripts/dragon/web.cjs`): `plate.webp` (only the part the dragon hides), `map.webp` and `aux-map.webp`
+  (lossless), `print-phone.webp` and `dragon-phone.webp` (half size). A phone gets 1.4 MB, a computer 2.7 MB
+- `lib/heroFiles.ts`        the list of those files, their version (written by web.cjs, it goes in the address, so they are cached for a year)
+  and the small script in the page's head that starts the downloads before the JavaScript arrives
 - `lib/dragonPrint.ts`      the renderer (three.js): the sheet shader, the shadow, the blank paper with the lines pressed into it, the tear
 - `lib/dragon3d.ts`         the model: loader, its printed material, the flight path (`Way`: place, back, scroll moment)
 - `components/hero/DragonHero.tsx`  React wrapper + caption cartouche, wired to the film's scroll

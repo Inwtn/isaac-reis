@@ -12,7 +12,7 @@ import { heightAt, groundSectors, riverGeometry, mountainWedge, SECTORS, WEDGES,
 import { river, things } from '@/lib/river';
 import * as B from '@/lib/build';
 import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
-import { paintLater, gpu, setImage, build, whenBuilt } from '@/lib/idle';
+import { paintLater, gpu, setImage, build, buildLeft } from '@/lib/idle';
 
 const v = () => new THREE.Vector3();
 const idx = (id: string) => shots.findIndex((s) => s.id === id);
@@ -137,7 +137,9 @@ const groves: Spot[] = (() => {
   return out;
 })();
 /** how much a point on the ground is shaded by what stands on it (for the distance, where the shadow map has ended) */
-const shadeAt = (x: number, z: number) => { let s = 0; for (const g of groves) { const R = (g.k === 'pagoda' || g.k === 'hall' ? 11 : 6) * g.s, dx = g.p.x - x, dz = g.p.z - z; if (Math.abs(dx) < R && Math.abs(dz) < R) s = Math.max(s, 1 - Math.hypot(dx, dz) / R); } return Math.min(1, s * 1.5); };
+const CELL = 20, shadeCells = new Map<number, Spot[]>(), cell = (i: number, j: number) => (i + 500) * 1000 + j + 500;
+groves.forEach((g) => { const R = 14 * g.s, x0 = Math.floor((g.p.x - R) / CELL), x1 = Math.floor((g.p.x + R) / CELL), z0 = Math.floor((g.p.z - R) / CELL), z1 = Math.floor((g.p.z + R) / CELL); for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = cell(i, j), q = shadeCells.get(k); if (q) q.push(g); else shadeCells.set(k, [g]); } });
+const shadeAt = (x: number, z: number) => { const near = shadeCells.get(cell(Math.floor(x / CELL), Math.floor(z / CELL))); if (!near) return 0; let s = 0; for (const g of near) { const R = (g.k === 'pagoda' || g.k === 'hall' ? 11 : 6) * g.s, dx = g.p.x - x, dz = g.p.z - z; if (Math.abs(dx) < R && Math.abs(dz) < R) s = Math.max(s, 1 - Math.hypot(dx, dz) / R); } return Math.min(1, s * 1.5); };
 
 /** a group filled piece by piece behind the loader (see build in lib/idle) */
 function useBuilt(jobs: (g: THREE.Group) => (() => void)[]) {
@@ -178,7 +180,7 @@ function Meadow() {
       const u0 = b / BEDS, ctr = at(u0 + 0.5 / BEDS), grass: { p: THREE.Vector3; s: number; y?: number; c?: THREE.Color }[] = [], pam: typeof grass = [], lil: typeof grass = [], st: (typeof grass)[] = [[], [], []], sl: typeof grass = [];
       const pick = (max: number, pow: number) => { const p = spot(u0 + r() / BEDS, (r() < 0.5 ? -1 : 1) * (1.6 + Math.pow(r(), pow) * max), 0, 0); return p; };
       const garden = (p: THREE.Vector3) => things.some((t) => t.r > 11 && Math.hypot(t.x - p.x, t.z - p.z) < t.r + 1);
-      for (let i = 0; i < 1500; i++) { const p = pick(46, 1.5), w = waterGap(p.x, p.z), g = pathGap(p.x, p.z), n = noise(p.x * 0.16, p.z * 0.16); if (w < 1.4 || g < 1.9 + n || garden(p) || n < r() * 0.5) continue; p.y = heightAt(p.x, p.z); const dry = noise(p.x * 0.03 + 5, p.z * 0.03); grass.push({ p, s: 0.8 + r() * 0.5, y: (0.55 + n * 0.9) * (0.75 + r() * 0.5), c: c.setRGB(0.75 + dry * 0.75, 0.85 + dry * 0.3, 0.6 + dry * 0.35).clone() }); }
+      for (let i = 0; i < 1500; i++) { const p = pick(46, 1.5), w = waterGap(p.x, p.z), g = pathGap(p.x, p.z), n = noise(p.x * 0.16, p.z * 0.16); if (w < 1.4 || g < 1.9 + n || garden(p) || n < r() * 0.5) continue; p.y = heightAt(p.x, p.z, g, w); const dry = noise(p.x * 0.03 + 5, p.z * 0.03); grass.push({ p, s: 0.8 + r() * 0.5, y: (0.55 + n * 0.9) * (0.75 + r() * 0.5), c: c.setRGB(0.75 + dry * 0.75, 0.85 + dry * 0.3, 0.6 + dry * 0.35).clone() }); }
       for (let i = 0; i < 60; i++) { const p = pick(44, 1), w = waterGap(p.x, p.z), n = noise(p.x * 0.09 + 40, p.z * 0.09); if (w < 0.7 || pathGap(p.x, p.z) < 5 || garden(p) || (n < 0.62 && !(w < 3 && n > 0.45))) continue; p.y = heightAt(p.x, p.z); pam.push({ p, s: 0.85 + r() * 0.5 }); }
       for (let i = 0; i < 80; i++) { const p = pick(26, 1), w = waterGap(p.x, p.z), n = noise(p.x * 0.12 + 80, p.z * 0.12); if (w < 1 || pathGap(p.x, p.z) < 2.6 || garden(p) || n < 0.7 + r() * 0.12) continue; p.y = heightAt(p.x, p.z); lil.push({ p, s: 0.62 + r() * 0.4 }); }
       for (let i = 0; i < 70; i++) { const p = pick(30, 1), w = waterGap(p.x, p.z); if (Math.abs(w) > 2.2 || pathGap(p.x, p.z) < 3) { if (r() > 0.05 || pathGap(p.x, p.z) < 4 || w < 0) continue; } p.y = heightAt(p.x, p.z) + 0.02; const s = 0.25 + Math.pow(r(), 3) * 1.3; st[i % 3].push({ p, s }); }
@@ -336,15 +338,40 @@ function Cranes() {
   return <primitive object={d} />;
 }
 
-/* compile every shader once, up front, and let painted textures go straight to the GPU: otherwise each new kind of
-   object compiles its program on the first frame it is seen, a pause of a few hundred ms in the middle of a move */
+/* Everything the world needs from the GPU, got behind the loader, or each new kind of object would stop the film for a few
+   hundred ms on the first frame it is seen. In three steps, none of which holds the page:
+   1. the shaders, handed to the driver while the models are still being built: it compiles them on its own threads. A
+      program depends on where it draws (the colour space), so they are compiled for the composer's buffer, not the screen;
+   2. every model, a few at a time, drawn once into a tiny target, also the ones the camera does not see yet;
+   3. one quick lap of the camera, with shadows and post effects: the driver finishes each thing the first time it is really
+      drawn, and that is a pause of 150-300 ms. Then `film.warm` lets the loader open. */
 function Warmup() {
-  const { gl, scene, camera } = useThree();
+  const { gl, scene, camera, advance } = useThree();
   useEffect(() => {
+    let dead = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: (window.devicePixelRatio || 1) > 1 ? 0 : 4 });
     gpu.upload = (t) => gl.initTexture(t as THREE.Texture);
-    let id = 0; whenBuilt(() => { id = requestAnimationFrame(() => { gl.compileAsync(scene, camera).catch(() => gl.compile(scene, camera)); }); });
-    return () => { cancelAnimationFrame(id); gpu.upload = () => {}; };
-  }, [gl, scene, camera]);
+    gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'; gl.capabilities.getMaxAnisotropy(); // both questions make the page wait for the driver: never, and before it is given work
+    const into = <T,>(t: THREE.WebGLRenderTarget | null, f: () => T) => { gl.setRenderTarget(t); try { return f(); } finally { gl.setRenderTarget(null); } };
+    // the post effects too, each for where it draws. Asked again it costs nothing: what is compiled is kept
+    const compile = () => { gpu.composer?.passes.forEach((p) => { if (p.scene && p.scene !== scene && p.camera) into(p.renderToScreen ? null : rt, () => gl.compile(p.scene as THREE.Scene, p.camera as THREE.Camera)); }); return into(rt, () => gl.compileAsync(scene, camera)); };
+    const models = async () => {
+      const L = 5, eye = camera.clone(), all: THREE.Object3D[] = [], lights: THREE.Object3D[] = []; eye.layers.set(L); // a layer of its own: only the batch is drawn
+      scene.traverse((o) => { if ((o as THREE.Light).isLight) lights.push(o); else if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints) all.push(o); });
+      lights.forEach((o) => o.layers.enable(L)); gl.shadowMap.autoUpdate = false;
+      for (let i = 0; i < all.length && !dead; i += 24) {
+        const batch = all.slice(i, i + 24).map((o) => ({ o, v: o.visible, c: o.frustumCulled })); batch.forEach(({ o }) => { o.layers.enable(L); o.visible = true; o.frustumCulled = false; });
+        try { into(rt, () => gl.render(scene, eye)); } finally { batch.forEach(({ o, v, c }) => { o.layers.disable(L); o.visible = v; o.frustumCulled = c; }); }
+        await wait(0);
+      }
+      lights.forEach((o) => o.layers.disable(L));
+    };
+    (async () => {
+      await wait(0); for (let k = 0; !dead && buildLeft(); k++) { if (k % 12 === 0) void compile(); await wait(30); } if (dead) return;
+      await compile(); if (dead) return; await models();
+      const LAP = 8; for (let k = LAP; k >= 0 && !dead; k--) { film.u = (k % LAP) / LAP; advance(performance.now()); await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 60); }); } // (a hidden tab has no animation frames)
+    })().catch((e) => console.warn('warmup', e)).finally(() => { rt.dispose(); if (!dead) film.warm = true; });
+    return () => { dead = true; film.warm = false; gpu.upload = () => {}; };
+  }, [gl, scene, camera, advance]);
   return null;
 }
 

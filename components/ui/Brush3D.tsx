@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { brushState } from '@/lib/store';
@@ -8,6 +8,20 @@ import { brushState } from '@/lib/store';
    whose tip is soaked black. The tuft bends against the direction of travel and flattens under pressure;
    between strokes the brush lifts off the paper and its shadow separates. */
 const TIP = 70; // tuft length in px at scale 1
+const live = { vis: 0 };
+
+/* its shaders are compiled behind the loader, on the driver's own threads, not on the first stroke */
+function Warm() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'; gl.compileAsync(scene, camera).catch(() => {}); }, [gl, scene, camera]);
+  return null;
+}
+/* the canvas renders on demand: only while the brush writes or is still fading in or out */
+function Waker() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { let r = 0; const t = () => { r = requestAnimationFrame(t); if (brushState.on || live.vis > 0.02) invalidate(); }; r = requestAnimationFrame(t); return () => cancelAnimationFrame(r); }, [invalidate]);
+  return null;
+}
 
 function bambooTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d')!;
@@ -39,7 +53,7 @@ function Fude() {
   useFrame(({ clock }, dt) => {
     const b = brushState, s = S.current, W = size.width, H = size.height;
     const k = 1 - Math.exp(-dt * 22);
-    s.vis += ((b.on ? 1 : 0) - s.vis) * (1 - Math.exp(-dt * 5));
+    s.vis += ((b.on ? 1 : 0) - s.vis) * (1 - Math.exp(-Math.min(dt, 0.05) * 5)); live.vis = s.vis;
     if (s.vis < 0.02 && b.on) { s.x = b.x + 220; s.y = b.y - 260; }
     s.x += (b.x - s.x) * k; s.y += (b.y - s.y) * k;
     s.lift += ((b.down ? 0 : 1) - s.lift) * (1 - Math.exp(-dt * 10));
@@ -77,12 +91,14 @@ function Fude() {
 
 export default function Brush3D() {
   return <div className="brush3d" aria-hidden="true">
-    <Canvas orthographic dpr={[1, 2]} gl={{ alpha: true, antialias: true }} camera={{ position: [0, 0, 600], near: 1, far: 2000, zoom: 1 }}>
+    <Canvas orthographic frameloop="demand" dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} camera={{ position: [0, 0, 600], near: 1, far: 2000, zoom: 1 }}>
       <ambientLight intensity={0.75} />
       <hemisphereLight args={['#fff4e0', '#5a4632', 0.6]} />
       <directionalLight position={[-300, 500, 600]} intensity={1.6} color="#fff1dc" />
       <directionalLight position={[400, -200, 300]} intensity={0.35} color="#c9d4ff" />
       <Fude />
+      <Waker />
+      <Warm />
     </Canvas>
   </div>;
 }

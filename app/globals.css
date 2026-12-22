@@ -18,6 +18,8 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 
 /* opening card */
 .loader{position:fixed;inset:0;z-index:60;background:var(--ink);display:grid;place-items:center;color:var(--paper)}
+.rehearsal{position:absolute;inset:0;overflow:hidden;opacity:.004;pointer-events:none}
+.rehearsal *{pointer-events:none!important}
 .loader .card{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
 .loader h2{font:800 clamp(30px,4.4vw,64px)/1 var(--mincho);letter-spacing:.22em;padding-left:.22em}
 .loader .kana{font:600 clamp(26px,3.2vw,46px)/1.2 var(--mincho);letter-spacing:.3em;padding-left:.3em}

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { film, getUI } from '@/lib/store';
 import { DragonPrint } from '@/lib/dragonPrint';
+import { VERSION } from '@/lib/heroFiles';
 
 /* The opening plate: the dragon print, alive. It sits under the ink overlay (the mouse smoke still drifts over it).
    When the reader scrolls, the dragon rises off the paper as a real 3D body, comes at the camera, passes it and flies
@@ -17,7 +18,7 @@ export function DragonHero() {
   useEffect(() => {
     const c = cv.current!; let dp: DragonPrint | null = null;
     const mq = matchMedia('(prefers-reduced-motion: reduce)');
-    try { dp = new DragonPrint(c, { reduced: mq.matches, base: 'hero/' }); } catch { film.heroReady = true; setStill(true); return; }
+    try { dp = new DragonPrint(c, { reduced: mq.matches, base: 'hero/' }); } catch { film.heroReady = film.warm = true; setStill(true); return; } // no WebGL: nothing to wait for
     c.addEventListener('printready', () => { film.heroReady = true; }, { once: true });
     const onMq = () => { if (dp) { dp.reduced = mq.matches; dp.time = 0; dp.par = [0, 0]; dp.want = [0, 0]; dp.dirty = true; } };
     mq.addEventListener('change', onMq);
@@ -45,6 +46,6 @@ export function DragonHero() {
       document.documentElement.classList.toggle('hero-on', getUI().ready && getUI().shot === 0 && f < 0.5); };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, [still]);
-  return still ? <img ref={img} className="hero-print" src="hero/print.webp" alt="" /> : <canvas ref={cv} className="hero-print" aria-hidden="true" />;
+  return still ? <img ref={img} className="hero-print" src={`hero/print.webp?v=${VERSION}`} alt="" /> : <canvas ref={cv} className="hero-print" aria-hidden="true" />;
 }
 
