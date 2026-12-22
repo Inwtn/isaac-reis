@@ -38,14 +38,17 @@ export function scrollArt(kanji: string, name: string, seed: number, quick = fal
   return c;
 }
 
-// a wooden ema plaque with one tool written on it
+// a wooden ema plaque with one tool written on it, or two, one under the other: long names have to be read from the path
 export function emaArt(text: string, seed: number) {
-  const W = 420, H = 300; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const r = rng(seed);
+  const W = 512, H = 352; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const r = rng(seed);
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#cdbb9c'); g.addColorStop(1, '#b8a483'); x.fillStyle = g;
-  x.beginPath(); x.moveTo(0, 70); x.lineTo(W / 2, 0); x.lineTo(W, 70); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(0, 80); x.lineTo(W / 2, 0); x.lineTo(W, 80); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill();
   for (let i = 0; i < 60; i++) { x.strokeStyle = `rgba(90,70,45,${0.05 + r() * 0.1})`; x.lineWidth = 1 + r() * 2; const yy = r() * H; x.beginPath(); x.moveTo(0, yy); x.bezierCurveTo(W * 0.3, yy + (r() - 0.5) * 10, W * 0.7, yy + (r() - 0.5) * 10, W, yy); x.stroke(); }
-  const t = paint(text, { size: 64, font: 'Boku', thick: 0.08, seed, dpr: 1 });
-  const sc = Math.min(1, (W - 50) / t.w); x.drawImage(t.canvas, (W - t.w * sc) / 2, 150 - t.h * sc * 0.45, t.w * sc, t.h * sc);
+  const lines = text.split(', ');
+  lines.forEach((line, k) => {
+    const t = paint(line, { size: 100, font: 'Ink', thick: 0.02, seed: seed + k * 20, dpr: 1 }), sc = Math.min(lines.length > 1 ? 0.88 : 1, (W - 24) / t.w), y = lines.length > 1 ? 142 + k * 116 : 200;
+    x.drawImage(t.canvas, (W - t.w * sc) / 2, y - t.h * sc * 0.45, t.w * sc, t.h * sc);
+  });
   return c;
 }
 

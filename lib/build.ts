@@ -168,16 +168,16 @@ export function scrollFrame() {
   k.box(8.2, 0.3, 1.2, INK.stoneDark, [0, 0.02, 0]);
   return k.done();
 }
-/** the shrine rack the ema plaques hang on */
+/** the shrine rack the ema plaques hang on: four across and three down, with a last bar for the omamori */
 export function emaRack() {
   const k = new Kit();
-  for (const x of [-9, 9]) { k.box(0.52, 12, 0.52, INK.vermilion, [x, 6, 0]); k.box(0.7, 1.1, 0.7, INK.lacquer, [x, 0.55, 0]); k.cyl(0.8, 0.95, 0.35, INK.stone, [x, 0.05, 0]); k.box(0.34, 0.34, 2.6, INK.vermilion, [x, 11.7, 0]); }
-  for (const y of [10.5, 6.8, 3.4]) { k.box(18.6, 0.3, 0.3, INK.wood, [0, y, 0]); for (const x of [-9, 9]) k.box(0.7, 0.42, 0.42, INK.lacquer, [x, y, 0]); }
-  for (const x of [-3.05, 3.05]) k.box(0.22, 10.6, 0.22, INK.wood, [x, 5.6, -0.16]);
-  roof(k, 22, 5, 1.9, 0.75, 17, 11.9); return k.done();
+  for (const x of [-7.3, 7.3]) { k.box(0.52, 13.6, 0.52, INK.vermilion, [x, 6.8, 0]); k.box(0.7, 1.1, 0.7, INK.lacquer, [x, 0.55, 0]); k.cyl(0.8, 0.95, 0.35, INK.stone, [x, 0.05, 0]); k.box(0.34, 0.34, 2.6, INK.vermilion, [x, 13.3, 0]); }
+  for (const y of [12.35, 9.35, 6.35, 3.35]) { k.box(15.2, 0.26, 0.3, INK.wood, [0, y, 0]); for (const x of [-7.3, 7.3]) k.box(0.7, 0.4, 0.42, INK.lacquer, [x, y, 0]); }
+  k.box(0.22, 12.4, 0.22, INK.wood, [0, 6.4, -0.16]);
+  roof(k, 18, 5, 1.8, 0.7, 13.6, 13.5); return k.done();
 }
-/** one ema: a five sided board, 2.6 wide, thick enough to catch the light; its face carries the painted name */
-export function emaBoard() { const s = new THREE.Shape(); s.moveTo(-1.32, -0.95); s.lineTo(1.32, -0.95); s.lineTo(1.32, 0.5); s.lineTo(0, 0.98); s.lineTo(-1.32, 0.5); s.closePath(); const k = new Kit(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }), '#a98556', [0, 0, -0.06]); [-0.35, 0.35].forEach((x) => k.cyl(0.03, 0.03, 0.75, INK.vermilion, [x * 0.6, 1.1, 0.03], [0, 0, x], 5)); return k.done(); }
+/** one ema: a five sided board, 3.2 wide, thick enough to catch the light; its face carries the painted name */
+export function emaBoard() { const s = new THREE.Shape(); s.moveTo(-1.6, -1.15); s.lineTo(1.6, -1.15); s.lineTo(1.6, 0.55); s.lineTo(0, 1.05); s.lineTo(-1.6, 0.55); s.closePath(); const k = new Kit(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }), '#a98556', [0, 0, -0.06]); [-0.35, 0.35].forEach((x) => k.cyl(0.03, 0.03, 0.75, INK.vermilion, [x * 0.6, 1.1, 0.03], [0, 0, x], 5)); return k.done(); }
 export function omamori(color: string) {
   const s = new THREE.Shape(); s.moveTo(-0.45, -0.7); s.lineTo(0.45, -0.7); s.lineTo(0.45, 0.4); s.lineTo(0.24, 0.66); s.lineTo(-0.24, 0.66); s.lineTo(-0.45, 0.4); s.closePath(); const k = new Kit();
   k.add(new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 }), color, [0, -0.95, -0.07]); k.box(0.3, 0.86, 0.03, INK.paper, [0, -1.02, 0.14]); k.box(0.92, 0.1, 0.3, INK.gold, [0, -0.55, 0]);

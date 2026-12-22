@@ -9,7 +9,7 @@ import { shots, shotMid, projects, stack } from '@/lib/content';
 import { P, NOISE, printMaterial, solidMat, leafMat, grassMat, groundMat, waterMat, mountainMat, skyMat } from './print';
 import { DAY, day, setHour } from '@/lib/daylight';
 import { heightAt, groundSectors, riverGeometry, mountainWedge, SECTORS, WEDGES, pathGap, waterGap, noise, rng, GROUND } from '@/lib/terrain';
-import { river, things, STAND } from '@/lib/river';
+import { river, things, STAND, OTHER, yearAt } from '@/lib/river';
 import * as B from '@/lib/build';
 import { mountedScroll, scrollPlaceholder, emaArt, sunArt, PAL } from '@/lib/textures';
 import { paintLater, gpu, setImage, build, buildLeft } from '@/lib/idle';
@@ -19,12 +19,16 @@ const idx = (id: string) => shots.findIndex((s) => s.id === id);
 
 /* ---------- camera: a dolly on rails ----------
    It keeps one height and one level gaze straight down the path. Nothing makes it nod, swing or lean: not the subject of
-   a shot (the subject is placed where that gaze frames it, right of the words), not the speed of the scroll. On a phone
+   a shot (the subject is placed where that gaze frames it, beside the words), not the speed of the scroll. On a phone
    the frame is too narrow for that, so there the gaze is turned to the right by LOOK, the same for every project, and a
    little lower all the way, which lifts the subject clear of the words below it. */
-const LOOK: Record<string, number> = { open: 7, about: 12, gate: 4, process: 20, journey: 12, tools: 21, contact: 9 }, WORK = 20; // degrees, at the middle of each shot
-const looks = [[0, 0], ...shots.map((s, i) => [shotMid(i), LOOK[s.id] ?? WORK]), [1, 0]];
-const lookAside = (u: number) => { let i = 0; while (u > looks[i + 1][0]) i++; const [a, p] = looks[i], [b, q] = looks[i + 1], t = (u - a) / (b - a); return p + (q - p) * t * t * (3 - 2 * t); };
+const LOOK: Record<string, number> = { open: 7, about: 12, gate: 4, process: 20, journey: 12, tools: 19, contact: 9 }, WORK = 20; // degrees, at the middle of each shot
+/** a value for each shot, reached in the middle of it and changing gently from one to the next; `seam` where the loop closes */
+const along = (seam: number, of: (id: string) => number) => { const K = [[0, seam], ...shots.map((s, i) => [shotMid(i), of(s.id)]), [1, seam]];
+  return (u: number) => { u = ((u % 1) + 1) % 1; let i = 0; while (u > K[i + 1][0]) i++; const [a, p] = K[i], [b, q] = K[i + 1], t = (u - a) / (b - a); return p + (q - p) * t * t * (3 - 2 * t); }; };
+const lookAside = along(0, (id) => (LOOK[id] ?? WORK) * (id === 'process' || id === 'tools' ? Math.sign(STAND[id][0]) : 1));
+/** the sun keeps to the gap between the words and the subject, so it crosses over when they do */
+const sunAside = along(1, (id) => (id === 'process' ? (OTHER > 0 ? 1 : -1.9) : id === 'journey' || id === 'tools' ? OTHER : 1));
 function Rig() {
   const { camera, size } = useThree();
   const p = useMemo(v, []), tg = useMemo(v, []), rgt = useMemo(v, []), hand = useRef(0);
@@ -33,7 +37,7 @@ function Rig() {
     timeline.onU?.(u);
     at(u, p); tangent(u, tg); right(u, rgt); hand.current += (film.mx - hand.current) * (1 - Math.exp(-dt * 4)); // the mouse only slides it a little sideways
     cam.position.copy(p).addScaledVector(rgt, hand.current * tune.camSway + tune.offX).addScaledVector(tg, tune.offZ); cam.position.y += tune.camHeight + tune.offY;
-    const aside = narrow ? lookAside(((u % 1) + 1) % 1) * Math.PI / 180 : 0;
+    const aside = narrow ? lookAside(u) * Math.PI / 180 : 0;
     cam.rotation.set(narrow ? -0.075 : -0.017, Math.atan2(-tg.x, -tg.z) - aside, tune.dutch, 'YXZ');
     const fov = (narrow ? tune.fovPhone : tune.fovDesk) + tune.fovAdd; if (Math.abs(cam.fov - fov) > 0.1) { cam.fov = fov; cam.updateProjectionMatrix(); }
   });
@@ -61,10 +65,10 @@ function Sky() {
     gl.shadowMap.autoUpdate = false; if (tickN.current++ % 2 === 0) gl.shadowMap.needsUpdate = true;
     setHour(film.u); P.uTime.value = clock.elapsedTime; P.uCam.value.copy(camera.position); P.uGust.value += (film.vel - P.uGust.value) * 0.06;
     domeRef.current.position.copy(camera.position);
-    // the sun and the moon keep ahead of the traveller, behind the mountains, a little to the right of the way: in the clear, between the words and the subject
+    // the sun and the moon keep ahead of the traveller, behind the mountains, a little to one side of the way: in the clear, between the words and the subject
     tangent(film.u, o.f).setY(0).normalize(); right(film.u, o.r); const c = camera.position;
     camera.getWorldDirection(o.g).setY(0).normalize(); o.g.multiplyScalar(0.7).addScaledVector(o.f, 0.3).normalize(); // partly with the gaze, so a turn of the head does not lose it
-    sun.current.position.copy(c).addScaledVector(o.g, 1290).addScaledVector(o.r, 140).setY(day.sun); sun.current.lookAt(c); sun.current.visible = day.sun > -120; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.5;
+    sun.current.position.copy(c).addScaledVector(o.g, 1290).addScaledVector(o.r, 140 * sunAside(film.u)).setY(day.sun); sun.current.lookAt(c); sun.current.visible = day.sun > -120; if (sunMat.current) sunMat.current.opacity = 1 - day.night * 0.5;
     moon.current.position.copy(c).addScaledVector(o.f, 1290).addScaledVector(o.r, 170).setY(455); moon.current.lookAt(c); moon.current.visible = day.night > 0.01;
     o.sd.copy(sun.current.position).sub(c).normalize(); o.md.copy(moon.current.position).sub(c).normalize(); DAY.uSunDir.value.copy(o.sd).lerp(o.md, Math.min(1, day.night * 1.4)).normalize();
     // the light comes from the sun's side, a little lower at the ends of the day so the shadows stretch
@@ -90,7 +94,7 @@ const setPieces: Spot[] = [];
 const put = (k: string, u: number, side: number, s: number, ry?: number) => { const p = spot(u, side, 0, 0); p.y = heightAt(p.x, p.z); setPieces.push({ k, p, s, ry: ry ?? Math.atan2(at(u - 0.03).x - p.x, at(u - 0.03).z - p.z) }); };
 const mid = (id: string) => shotMid(idx(id));
 /* the hero props, placed by hand for the frames they appear in: `far` units ahead of the camera in the middle of the shot,
-   at `x` across the frame (-1 left edge, 1 right edge; the words cover -0.8..0), stepping aside if that is the path or the river */
+   at `x` across the frame (-1 left edge, 1 right edge; the words cover -0.8..0, or 0..0.7 when they are on the right), stepping aside if that is the path or the river */
 const stage = (k: string, id: string, far: number, x: number, s: number) => {
   const u = mid(id), p = at(u), r = right(u), q = v(); let o = x * 0.718 * far;
   for (let n = 0; n < 40; n++, o += Math.sign(x) * 1.5) { q.copy(p).addScaledVector(tangent(u), far).addScaledVector(r, o); if (pathGap(q.x, q.z) > 13 && waterGap(q.x, q.z) > 4) break; }
@@ -99,9 +103,9 @@ const stage = (k: string, id: string, far: number, x: number, s: number) => {
 stage('pagoda', 'open', 150, 0.62, 1.15); stage('maple0', 'open', 74, 0.78, 1.25); stage('sakura1', 'open', 92, 0.42, 1.25);
 stage('hall', 'about', 105, 0.62, 1.1); stage('maple0', 'about', 62, 0.8, 1.2); stage('sakura0', 'about', 88, 0.34, 1.2);
 stage('sakura2', 'gate', 56, -0.95, 1.2); stage('sakura0', 'gate', 60, 0.9, 1.2); stage('pagoda', 'gate', 150, 0.5, 1.1);
-stage('maple2', 'process', 92, 0.35, 1.25); stage('sakura1', 'process', 100, 0.8, 1.2);
-stage('hall', 'journey', 115, 0.4, 1.1); stage('maple0', 'journey', 60, -0.95, 1.15); stage('pagoda', 'journey', 150, 0.66, 1.2);
-stage('sakura1', 'tools', 74, -0.8, 1.2); stage('bamboo1', 'tools', 84, 0.95, 1.1);
+stage('maple2', 'process', 92, 0.35 * OTHER, 1.25); stage('sakura1', 'process', 100, 0.8 * OTHER, 1.2);
+stage('hall', 'journey', OTHER > 0 ? 115 : 98, 0.44, 1.1); stage('maple0', 'journey', 60, -0.95, 1.15); stage('pagoda', 'journey', OTHER > 0 ? 150 : 190, 0.64, 1.2);
+stage('sakura1', 'tools', 74, -0.8, 1.2); stage('bamboo1', 'tools', 84, 0.95 * OTHER, 1.1);
 put('sakura2', mid('contact') + 0.028, 34, 1.25); put('pine0', mid('contact') + 0.022, -30, 1.2); put('hall', mid('contact') + 0.07, 60, 1);
 const bridges = [mid('about') + 0.03, 0.5, mid('process') + 0.052, mid('contact') + 0.034].map((u) => { // over the river, square to it
   const p = at(u); let b = 0, d = Infinity; river.forEach((q, i) => { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < d) { d = e; b = i; } }); const q = river[b], n = river[(b + 3) % river.length], o = river[(b - 3 + river.length) % river.length];
@@ -257,7 +261,7 @@ function Garden() {
 /* ---------- stone lanterns with warm light: four mark the years, four more light the way through the night ---------- */
 function Lanterns() {
   const s = shots[idx('journey')];
-  const at8 = useMemo(() => [...[0, 1, 2, 3].map((k) => ({ u: s.a + (s.b - s.a) * (0.15 + k * 0.24) + 0.004, d: (k % 2 ? -1 : 1) * 7.5 })), { u: mid('tools') + 0.014, d: -6.5 }, { u: mid('tools') + 0.042, d: 5.5 }, { u: mid('contact') + 0.013, d: -6.2 }, { u: mid('contact') + 0.026, d: 6 }].map(({ u, d }) => { const p = spot(u, d, 0, 0); p.y = heightAt(p.x, p.z) - 0.05; return { p, ry: facing(u) + 0.25 }; }), [s]);
+  const at8 = useMemo(() => [...[0, 1, 2, 3].map((k) => ({ u: yearAt(s, k), d: k % 2 ? -7.5 : 7.5 })), ...(OTHER > 0 ? [{ u: mid('tools') + 0.014, d: -6.5 }, { u: mid('tools') + 0.042, d: 5.5 }] : [{ u: mid('tools') + 0.036, d: 5 }, { u: mid('tools') + 0.042, d: -5.5 }]), { u: mid('contact') + 0.013, d: -6.2 }, { u: mid('contact') + 0.026, d: 6 }].map(({ u, d }) => { const p = spot(u, d, 0, 0); p.y = heightAt(p.x, p.z) - 0.05; return { p, ry: facing(u) + 0.25 }; }), [s]);
   useEffect(() => at8.forEach((l, i) => P.uLamp.value[i].copy(l.p).add(new THREE.Vector3(0, 5.25, 0))), [at8]);
   const geo = useMemo(() => B.lantern(), []);
   const halo = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...DAY, uTime: P.uTime },
@@ -276,9 +280,9 @@ function Ema() {
   useFrame(({ clock }) => refs.current.forEach((r, k) => { if (r) { r.rotation.z = Math.sin(clock.elapsedTime * 1.1 + k) * 0.035 + film.vel * 0.2; r.rotation.x = Math.sin(clock.elapsedTime * 0.8 + k * 1.7) * 0.04; } }));
   return <group position={[pos.x, GROUND, pos.z]} rotation={[0, ry, 0]}>
     <mesh geometry={g.rack} material={sm} castShadow receiveShadow />
-    {stack.map((_, k) => { const row = k < 6 ? 0 : 1, col = k % 6; return <group key={k} ref={(e) => { if (e) refs.current[k] = e; }} position={[-7.35 + col * 2.94, row ? 6.75 : 10.45, 0.3]}>
-      <mesh geometry={g.board} material={sm} position={[0, -1.55, 0]} castShadow receiveShadow /><mesh material={mats[k].m} position={[0, -1.535, 0.075]}><planeGeometry args={[2.62, 1.92]} /></mesh></group>; })}
-    {g.charms.map((c, k) => <group key={'o' + k} ref={(e) => { if (e) refs.current[20 + k] = e; }} position={[-7.2 + k * 2.4, 3.35, 0.25]}><mesh geometry={c} material={sm} castShadow /></group>)}
+    {stack.map((_, k) => { const row = Math.floor(k / 4), col = k % 4; return <group key={k} ref={(e) => { if (e) refs.current[k] = e; }} position={[-5.25 + col * 3.5, 12.3 - row * 3, 0.3]}>
+      <mesh geometry={g.board} material={sm} position={[0, -1.62, 0]} castShadow receiveShadow /><mesh material={mats[k].m} position={[0, -1.67, 0.075]}><planeGeometry args={[3.18, 2.18]} /></mesh></group>; })}
+    {g.charms.map((c, k) => <group key={'o' + k} ref={(e) => { if (e) refs.current[20 + k] = e; }} position={[-6 + k * 2, 3.3, 0.25]}><mesh geometry={c} material={sm} castShadow /></group>)}
   </group>;
 }
 

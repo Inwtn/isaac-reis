@@ -11,16 +11,23 @@ const base = (u: number) => 15 + Math.sin(u * Math.PI * 6) * 4 + Math.sin(u * Ma
 const half = (u: number) => 5 + Math.sin(u * Math.PI * 10 + 1) * 1.8 + Math.sin(u * Math.PI * 4) * 1.2;
 
 // the things that stand beside the path (as placed in components/world/World.tsx): the river bends round them
-/** where the subject of a shot stands: to the right of the path, and how far ahead (in u) of the middle of its shot. The
-    words are always on the left of the frame and the subject always on the right, at the same place from one to the next */
-export const STAND: Record<'work' | 'process' | 'tools', [side: number, ahead: number]> = { work: [8.5, 0.0175], process: [14.8, 0.033], tools: [13.5, 0.027] };
+/** the garden and the ema rack change sides with their words (`side` in lib/content.ts). A phone has its words below, not
+    beside, so there everything stays on the right and the gaze never has to cross the path */
+export const OTHER = typeof innerWidth !== 'undefined' && innerWidth <= 820 ? 1 : -1;
+/** a squarer screen sees less to the sides: what stands on the left goes that much further away, and is whole again */
+const AWAY = typeof innerWidth !== 'undefined' ? Math.min(1.45, Math.max(1, 1.77 / (innerWidth / innerHeight))) : 1;
+/** where the subject of a shot stands: beside the path (+ is right), and how far ahead (in u) of the middle of its shot.
+    The projects are all alike: words on the left of the frame, scroll on the right, at the same place from one to the next */
+export const STAND: Record<'work' | 'process' | 'tools', [side: number, ahead: number]> = { work: [8.5, 0.0175], process: OTHER > 0 ? [14.8, 0.033] : [-19.5, 0.028 * AWAY], tools: OTHER > 0 ? [11.6, 0.0232] : [-14.4, 0.0245 * AWAY] };
+/** the lanterns that mark the years, left and right of the path (in the middle of the shot none is right behind the words) */
+export const yearAt = (s: { a: number; b: number }, k: number) => s.a + (s.b - s.a) * ((OTHER > 0 ? 0.15 : 0.03) + k * 0.24) + 0.004;
 export const things: { x: number; z: number; r: number }[] = [];
 shots.forEach((s, i) => {
   const m = shotMid(i);
   const add = (q: { x: number; z: number }, r: number) => things.push({ x: q.x, z: q.z, r });
   if (s.id === 'process') add(spot(m, ...STAND.process), 13);
-  else if (s.id === 'tools') add(spot(m, ...STAND.tools), 12);
-  else if (s.id === 'journey') for (let k = 0; k < 4; k++) add(spot(s.a + (s.b - s.a) * (0.15 + k * 0.24), (k % 2 ? -1 : 1) * 7.5, 0.004), 3);
+  else if (s.id === 'tools') add(spot(m, ...STAND.tools), 10);
+  else if (s.id === 'journey') for (let k = 0; k < 4; k++) add(spot(yearAt(s, k), k % 2 ? -7.5 : 7.5, 0), 3);
   else if (!['open', 'about', 'gate', 'contact'].includes(s.id)) add(spot(m, ...STAND.work), 6);
 });
 /** river centreline and half width, sampled round the loop */

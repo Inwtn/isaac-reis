@@ -3,6 +3,7 @@ import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { useState } from 'react';
 import { shots, projects, journey, site, type L } from '@/lib/content';
 import { useUI } from '@/lib/store';
+import { OTHER } from '@/lib/river';
 import type { Go } from '../Film';
 
 const ease = [0.2, 0.7, 0.2, 1] as const;
@@ -82,9 +83,12 @@ export function Captions({ go, rehearse }: { go: Go; rehearse?: number }) {
     </motion.div>
     <motion.p className="fin" variants={rise}>{lang === 'pt' ? '終. Continue rolando: o caminho recomeça.' : '終. Keep scrolling: the path starts again.'}</motion.p>
   </>;
-  return <div className={'captions shot-' + s.id + (ready ? ' on' : '')}>
+  // the side goes on the words themselves: the ones that are leaving stay where they were. On a phone turned on its side the subject is still on the right (OTHER)
+  const side = s.side === 'r' && OTHER > 0 ? 'l' : s.side ?? 'l';
+  return <div className={'captions shot-' + s.id + ' ' + side + (ready ? ' on' : '')}>
+    <i className="wash" aria-hidden="true" />
     <AnimatePresence mode="wait">
-      {ready && <motion.div key={s.id + lang} ref={(e: HTMLDivElement | null) => { e?.parentElement?.style.setProperty('--h', e.offsetHeight + 'px'); }} className={'cap ' + s.id + (pi >= 0 ? ' work' : '')} variants={box} initial="from" animate="in" exit="out">
+      {ready && <motion.div key={s.id + lang} ref={(e: HTMLDivElement | null) => { e?.parentElement?.style.setProperty('--h', e.offsetHeight + 'px'); }} className={'cap ' + s.id + ' ' + side + (pi >= 0 ? ' work' : '')} variants={box} initial="from" animate="in" exit="out">
         <motion.span className="vk" variants={rise} aria-hidden="true">{s.kanji}</motion.span>
         <div className="body">{body}</div>
       </motion.div>}
