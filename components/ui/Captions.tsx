@@ -48,7 +48,7 @@ export function Captions({ go, rehearse }: { go: Go; rehearse?: number }) {
   </>;
   else if (pi >= 0) { const p = projects[pi]; body = <>
     <motion.div className="meta" variants={rise}><span className="no"><b aria-hidden="true">{NUM[pi]}</b>{lang === 'pt' ? 'Trabalho' : 'Work'} {String(pi + 1).padStart(2, '0')}<i>/</i>{String(projects.length).padStart(2, '0')}{p.year ? <em>{p.year}</em> : null}</span><span className="kind">{T(p.kind)}</span></motion.div>
-    <div className="ptitle" style={{ '--n': Math.max(...T(p.name).split(' ').map((w) => w.length)) } as React.CSSProperties}><span className="wm" aria-hidden="true">{p.kanji}</span><Words as="h3" text={T(p.name)} /></div>
+    <div className="ptitle" style={{ '--n': Math.max(...T(p.name).split(' ').map((w) => w.length)), '--l': T(p.name).includes(' ') ? 2 : 1 } as React.CSSProperties}><span className="wm" aria-hidden="true">{p.kanji}</span><Words as="h3" text={T(p.name)} /></div>
     <motion.p className="lede" variants={rise}>{T(p.lede)}</motion.p>
     <motion.div className="cols" variants={rise}>
       <div><h4><span>仕組</span>{lang === 'pt' ? 'Como funciona' : 'How it works'}</h4><ul className="notes">{p.notes.map((n, k) => <li key={k}><b>{NUM[k]}</b>{T(n)}</li>)}</ul></div>

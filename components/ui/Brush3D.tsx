@@ -91,7 +91,7 @@ function Fude() {
 
 export default function Brush3D() {
   return <div className="brush3d" aria-hidden="true">
-    <Canvas orthographic frameloop="demand" dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} camera={{ position: [0, 0, 600], near: 1, far: 2000, zoom: 1 }}>
+    <Canvas orthographic style={{ pointerEvents: 'none' }} frameloop="demand" dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }} camera={{ position: [0, 0, 600], near: 1, far: 2000, zoom: 1 }}>
       <ambientLight intensity={0.75} />
       <hemisphereLight args={['#fff4e0', '#5a4632', 0.6]} />
       <directionalLight position={[-300, 500, 600]} intensity={1.6} color="#fff1dc" />

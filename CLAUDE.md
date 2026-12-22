@@ -46,6 +46,7 @@ Scroll split (`components/Film.tsx`): `PRE = 0.2` of the scroll is the prelude; 
 - Palette: cream paper, sumi ink, vermilion/cinnabar, indigo, sage/ochre field, red plum. References: ukiyo-e landscapes, red sun, Fuji, torii in water, pagodas, cranes, red plum branches, falling red petals.
 - Rejected: a hero dragon that is not the one of the print (it must be that very drawing, rich in detail), oni masks, the ensō circle, gold cloud cartouches, the black ink flood after the dragon, too-strong smoke, the font picker.
 - Fonts (`public/fonts.css`, jsDelivr @fontsource): all titles (h2/h3, index names, project links) the Japanese display face Reggae One (family `Ink`, `--title`); body text and every other line IM Fell English (family `Fell`, first in `--sans`; Japanese falls back to Shippori Mincho B1 / Zen Old Mincho `Body`), the hero name and some UI Shippori Mincho B1 (`--mincho`), small labels Zen Kaku Gothic Antique (`--mono`, family `Label`), brush Yuji Syuku (`--brush`).
+- A `<Canvas>` that lies over the page needs `style={{ pointerEvents: 'none' }}` on itself: fiber gives its own div `pointer-events: auto`, and the brush canvas once swallowed every click on the project links.
 - Custom cursor (vermilion dot + ring), no system arrow. Mouse ink smoke stays.
 - Never embed other artists' copyrighted images (his dragon reference images were other people's art).
 

@@ -181,8 +181,12 @@ h1.name .line+.line{padding-left:.55em}
 .chips span{font:400 11px var(--mono);border:1px solid rgba(20,18,16,.3);padding:4px 8px}
 .cap .body{min-width:0}
 /* the projects keep one layout: they all start at the same height, and a long name gets smaller instead of wider */
-@media (min-width:821px){.cap.work{align-self:flex-start;margin-top:clamp(14px,12vh - 60px,8vh)}.cap.work h3{font-size:clamp(44px,min(7.2vw,72vw / var(--n)),132px)}}
-@media (min-width:821px) and (max-height:800px){.cap.work h3{font-size:clamp(44px,min(6.2vw,64vw / var(--n)),132px)}.cap.work .cols{margin-top:14px}.cap.work .links{margin-top:14px}}
+/* --n: letters of its longest word, --l: its lines. A name of two lines also answers to the height of the window, or it pushes the links out of the frame */
+@media (min-width:821px){.cap.work{align-self:flex-start;margin-top:clamp(14px,12vh - 60px,8vh)}.cap.work h3{font-size:clamp(44px,min(7.2vw,72vw / var(--n),12.4vw / var(--l),24vh / var(--l)),132px)}}
+@media (min-width:821px) and (max-height:900px){.cap.work .cols{margin-top:14px}.cap.work .links{margin-top:14px}}
+@media (min-width:821px) and (max-height:800px){.cap.work h3{font-size:clamp(44px,min(6.2vw,64vw / var(--n),20vh / var(--l)),132px)}
+  .cap.work .cols .role{line-height:1.38}.cap.work .cols h4:not(:first-child){margin-top:14px}.cap.work .chips{gap:6px}.cap.work .chips span{padding:5px 9px 5px 10px}}
+@media (min-width:821px) and (max-height:740px){.cap.work{margin-top:14px}}
 .cap.recon,.cap.mneme,.cap.stream,.cap.lupa,.cap.sync,.cap.ordely,.cap.radar,.cap.lab{width:min(680px,45vw)}
 /* a tablet lying down: the top line and the links of a project keep to one row */
 @media (min-width:821px) and (max-width:1180px){.cap.work .meta .no{white-space:nowrap}.cap.work .meta .no em{display:none}.cap.work .meta .kind{text-align:right}.cap.work .links{flex-wrap:nowrap;gap:16px}.cap.work .links a{font-size:14px;white-space:nowrap}}
