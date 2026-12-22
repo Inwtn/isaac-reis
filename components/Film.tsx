@@ -164,8 +164,6 @@ export default function Film() {
   useEffect(() => { (window as unknown as { __go: Go }).__go = go; }, [go]);
 
   // the click that opens the film: sound starts, the ink boils into smoke, then parts
-  const heroCover = useCallback(() => { const ink = inkRef.current; if (!ink?.ok) return false; ink.cover(1, 650); return true; }, []);
-  const heroReveal = useCallback(() => { const ink = inkRef.current; if (ink?.ok) { ink.wash(1300, 0.01); ink.open(); } }, []);
   const enter = useCallback(() => {
     // the opening must play smoothly: the background painting waits until the ink has parted onto the dragon
     film.moved = performance.now() + 3500;
@@ -192,7 +190,7 @@ export default function Film() {
           <Noise ref={noiseRef} premultiply={false} blendFunction={BlendFunction.MULTIPLY} opacity={tune.grain} />
         </EffectComposer>
       </Canvas>
-      <DragonHero cover={heroCover} reveal={heroReveal} />
+      <DragonHero />
       <canvas ref={inkCv} className="ink" />
     </div>
     <div className="track" ref={track} style={{ height: `${shots.length * 120}vh` }} />

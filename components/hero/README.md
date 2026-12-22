@@ -5,7 +5,9 @@ Files
 - `public/hero/plate.jpg`   same print with the dragon painted out (inpainting), shown only in the few px the dragon uncovers
 - `public/hero/map.png`     R dragon alpha, G whiskers/mane weight, B water weight
 - `public/hero/aux-map.png`     R cloud region, G depth for parallax, B position along the spine (0 head, 1 tail)
-- `lib/dragonPrint.ts`      WebGL2 renderer (one fragment shader, no three.js), framework-free
+- `public/hero/dragon.bin`  the 3D dragon (gzip, made by `scripts/dragon_model.py`, numpy only)
+- `lib/dragonPrint.ts`      the renderer (three.js): the sheet shader, the model's ink line and shadow, the tear
+- `lib/dragon3d.ts`         the model: loader, its printed material, the flight path (`Way`: place, back, scroll moment)
 - `components/hero/DragonHero.tsx`  React wrapper + caption cartouche, wired to the film's scroll
 - `scripts/hero_masks.py`   builds plate/map/aux from the single flat image
 
