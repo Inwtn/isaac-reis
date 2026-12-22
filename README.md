@@ -30,7 +30,7 @@ Where things live:
 - Brush prelude (`components/ui/Calligraphy.tsx`): the first 10% of the scroll is a scrubbed animation; a brush writes the name, then アイザック and the seal. Scrolling back unwrites it.
 - Living-ink name: the name letters are filled by the fluid simulation (`lib/ink.ts`, `setName`).
 - Old film look (`components/world/OldFilm.tsx`): silver tone, gate weave, flicker, dust, scratches, edge burn. Letterbox bars stay on.
-- Music (`lib/flute.ts`): a shakuhachi synthesized live with Web Audio (miyako-bushi scale, breath, bends, drone, reverb). Drop a licensed `public/audio/flute.mp3` to use a real recording instead. Sound toggle in the top bar.
+- Music (`public/audio/flute.mp3`, played by `lib/flute.ts`): an original piece for bamboo flute, warm harmony and a little guqin, rendered by `python scripts/music/make.py out.wav` and encoded with `scripts/music/encode.ps1`. Swap the file to use another (licensed) recording. Sound toggle in the top bar.
 - Scroll: Lenis infinite; when you stop, the camera settles on the next composed shot; shot index on the right edge.
 
 ## v3

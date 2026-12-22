@@ -1,2 +1,2 @@
-Quer usar uma gravação de verdade? Coloque aqui um arquivo chamado flute.mp3
-(uma faixa de shakuhachi com licença para uso). O site toca ele em loop no lugar da flauta gerada.
+flute.mp3 é a música do site: uma peça original, feita por scripts/music/make.py.
+Para usar outra gravação (com licença para uso), troque este arquivo mantendo o nome. O site toca ele em loop.

@@ -68,7 +68,7 @@ export const shots: Shot[] = [
   { id: 'gate', kanji: '門', title: t('The gate', 'O portal'), a: 0.165, b: P0, side: 'c' },
   ...projects.map((p, i) => ({ id: p.id, kanji: p.kanji, title: p.name, a: P0 + i * PW, b: P0 + (i + 1) * PW })),
   { id: 'process', kanji: '道', title: t('Process', 'Processo'), a: P0 + 8 * PW, b: 0.765, side: 'r' },
-  { id: 'journey', kanji: '歩', title: t('Experience', 'Trajetória'), a: 0.765, b: 0.85, side: 'c' },
+  { id: 'journey', kanji: '歩', title: t('Experience', 'Trajetória'), a: 0.765, b: 0.85 },
   { id: 'tools', kanji: '具', title: t('Tools', 'Ferramentas'), a: 0.85, b: 0.915, side: 'r' },
   { id: 'contact', kanji: '縁', title: t('Contact', 'Contato'), a: 0.915, b: 1 },
 ];

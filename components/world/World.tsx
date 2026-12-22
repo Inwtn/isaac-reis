@@ -28,7 +28,7 @@ const along = (seam: number, of: (id: string) => number) => { const K = [[0, sea
   return (u: number) => { u = ((u % 1) + 1) % 1; let i = 0; while (u > K[i + 1][0]) i++; const [a, p] = K[i], [b, q] = K[i + 1], t = (u - a) / (b - a); return p + (q - p) * t * t * (3 - 2 * t); }; };
 const lookAside = along(0, (id) => (LOOK[id] ?? WORK) * (id === 'process' || id === 'tools' ? Math.sign(STAND[id][0]) : 1));
 /** the sun keeps to the gap between the words and the subject, so it crosses over when they do */
-const sunAside = along(1, (id) => (id === 'process' ? (OTHER > 0 ? 1 : -1.9) : id === 'journey' || id === 'tools' ? OTHER : 1));
+const sunAside = along(1, (id) => (id === 'process' ? (OTHER > 0 ? 1 : -1.9) : id === 'journey' ? (OTHER > 0 ? 1 : 0.1) : id === 'tools' ? OTHER : 1));
 function Rig() {
   const { camera, size } = useThree();
   const p = useMemo(v, []), tg = useMemo(v, []), rgt = useMemo(v, []), hand = useRef(0);

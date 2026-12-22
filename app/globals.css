@@ -72,13 +72,18 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 
 /* captions: the words of each shot, set in the frame beside its subject */
 .captions{position:fixed;left:0;right:0;top:var(--bar);bottom:var(--bar);z-index:5;pointer-events:none;display:flex;align-items:center;padding:0 6vw}
-/* the paper behind the words: one sheet for each side, so that they cross over softly when the words change sides */
+/* the paper behind the words: one sheet for each side, so that they cross over softly when the words change sides. It is thin,
+   the picture has to show through (the owner found it too white): what keeps the small words readable is their own halo */
 .captions::before,.captions::after,.wash{content:'';position:absolute;top:0;bottom:0;width:76vw;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
-.captions::before{left:0;background:radial-gradient(60% 78% at 32% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
-.captions::after{right:0;background:radial-gradient(60% 78% at 58% 50%,rgba(238,232,220,.84),rgba(238,232,220,.62) 45%,rgba(238,232,220,.2) 68%,transparent 86%)}
-.wash{left:0;right:0;width:auto;top:auto;height:calc(var(--h,40vh) + 4vh + 130px);background:linear-gradient(to top,rgba(238,232,220,.93) calc(100% - 150px),transparent)}
+.captions::before{left:0;background:radial-gradient(60% 78% at 32% 50%,rgba(238,232,220,.5),rgba(238,232,220,.37) 45%,rgba(238,232,220,.12) 68%,transparent 86%)}
+.captions::after{right:0;background:radial-gradient(60% 78% at 58% 50%,rgba(238,232,220,.5),rgba(238,232,220,.37) 45%,rgba(238,232,220,.12) 68%,transparent 86%)}
+/* at night the ink needs a little more of it */
+.captions.shot-tools::after,.captions.shot-contact::before{background:radial-gradient(56% 70% at var(--at,58%) 50%,rgba(226,224,226,.66),rgba(226,224,226,.5) 45%,rgba(226,224,226,.15) 70%,transparent 88%)}.captions.shot-contact{--at:30%}
+.wash{left:0;right:0;width:auto;top:auto;height:calc(var(--h,40vh) + 4vh + 190px);background:linear-gradient(to top,rgba(238,232,220,.56),rgba(238,232,220,.44) calc(100% - 210px),transparent)}
 .captions.on.l::before,.captions.on.r::after,.captions.on.c .wash{opacity:1}
 .cap{position:relative;z-index:1;width:min(580px,42vw);pointer-events:auto;display:flex;gap:26px}
+.cap p,.cap li,.cap .kick,.cap .meta,.cap h4,.cap .links a,.cap .mail{text-shadow:0 0 2px rgba(240,235,225,.7),0 0 10px rgba(240,235,225,.8)}
+.cap .kick,.cap .time span,.cap .fin{color:var(--ink2)!important}
 .cap.open{width:min(900px,60vw)}
 .cap .vk{font:400 clamp(28px,2.4vw,40px)/1 var(--brush);writing-mode:vertical-rl;color:var(--ink);opacity:.85;padding-top:6px}
 .cap .body{flex:1}
@@ -87,7 +92,7 @@ a{color:inherit}button{font:inherit;color:inherit;background:none;border:0}
 .w>span{display:inline-block;transform-origin:0 100%}
 h1,h2,h3{font-family:var(--mincho);font-weight:800;letter-spacing:-.02em;line-height:1.04;color:var(--ink);text-wrap:balance}
 h1{font-size:clamp(64px,9.6vw,178px);line-height:.92;letter-spacing:-.045em}
-h2{font-size:clamp(36px,4.1vw,72px)}
+h2{font-size:clamp(36px,min(4.1vw,7.4vh),72px)}
 h3{font-size:clamp(54px,6.2vw,116px);line-height:.95;letter-spacing:-.012em}
 .lede{font:400 clamp(18px,1.45vw,24px)/1.5 var(--sans);color:var(--ink);margin-top:20px;max-width:30em}
 .cap p{font-size:clamp(15px,1.06vw,17.5px);line-height:1.7;color:var(--ink2);margin-top:14px;max-width:34em}
@@ -111,7 +116,7 @@ h3{font-size:clamp(54px,6.2vw,116px);line-height:.95;letter-spacing:-.012em}
 .time li{display:grid;gap:3px;padding:14px 0 14px 22px;border-bottom:1px solid rgba(20,18,16,.18);position:relative}
 .time li::before{content:'';position:absolute;left:0;top:20px;width:9px;height:9px;border:1px solid var(--ink);transform:rotate(45deg)}
 .time li:first-child::before{background:var(--seal);border-color:var(--seal)}
-.time span{font:400 11px var(--mono);color:var(--gray)}
+.time span{font:500 12px var(--mono);color:var(--gray)}
 .time strong{font:800 18px/1.3 var(--mincho)}
 .time em{font-style:normal;font-size:14px;color:var(--ink2)}
 .mail{display:inline-block;margin-top:30px;font:400 clamp(22px,2.2vw,36px) var(--mincho);text-decoration:none;border-bottom:1px solid var(--ink);padding-bottom:4px}
@@ -124,7 +129,7 @@ h3{font-size:clamp(54px,6.2vw,116px);line-height:.95;letter-spacing:-.012em}
   .captions{align-items:flex-end;justify-content:flex-start;padding:0 5vw 3vh}
   /* the paper behind the words is as tall as the words (--h, set in Captions.tsx), so they never lie on the dark roof of a scroll */
   .captions::after,.wash{display:none}.captions.on::before{opacity:1}
-  .captions::before{left:0;right:0;width:auto;top:auto;bottom:0;height:calc(var(--h,50vh) + 3vh + 96px);background:linear-gradient(to top,rgba(236,231,221,.94) calc(100% - 100px),transparent);transition:opacity 1.2s ease,height .7s var(--ease)}
+  .captions::before{left:0;right:0;width:auto;top:auto;bottom:0;height:calc(var(--h,50vh) + 3vh + 96px);background:linear-gradient(to top,rgba(236,231,221,.7) calc(100% - 100px),transparent);transition:opacity 1.2s ease,height .7s var(--ease)}
   .cap,.cap.open{width:100%;gap:14px}
   .cap .vk{display:none}
   h1{font-size:17vw}h2{font-size:30px}h3{font-size:40px}.lede{font-size:17px;margin-top:12px}
@@ -158,14 +163,14 @@ h1.name .line+.line{padding-left:.55em}
 .index button:hover b{opacity:.9}
 .captions{padding-right:calc(6vw + 140px)}
 .cap.r{margin-left:auto}
-/* across the foot of the frame, under the picture: the gate as a title card, the journey as a line of years */
+/* the gate is a title card across the foot of the frame, under the picture; the journey a slim column, like a menu down the side */
 @media (min-width:821px){
   .cap.c{align-self:flex-end;margin-bottom:4vh}
   /* centred on the torii, which stands at 55.5% of the frame */
   .cap.gate{flex:none;width:99vw;text-align:center;gap:0;pointer-events:none}.cap.gate .vk{display:none}.cap.gate .kick{margin-bottom:10px}.cap.gate h2{font-size:clamp(34px,4.2vw,80px)}.cap.gate .lede{margin:12px auto 0}
-  .cap.journey{width:100%}.cap.journey .kick{margin-bottom:12px}.cap.journey h2{font-size:clamp(30px,3.5vw,62px)}
-  .cap.journey .time{display:grid;grid-template-columns:repeat(4,1fr);gap:0 30px;margin-top:26px;border-top:1px solid rgba(20,18,16,.55)}
-  .cap.journey .time li{align-content:start;padding:18px 0 0;border:0}.cap.journey .time li::before{top:-5px}
+  .cap.journey{width:min(470px,31vw)}.cap.journey .kick{margin-bottom:12px}.cap.journey h2{font-size:clamp(26px,2.5vw,46px)}
+  .cap.journey .time{position:relative;margin-top:22px;border:0}.cap.journey .time::before{content:'';position:absolute;left:5px;top:12px;bottom:12px;width:1px;background:rgba(20,18,16,.5)}
+  .cap.journey .time li{padding:9px 0 9px 28px;border:0}.cap.journey .time li::before{top:13px;background:#e9e2d5}.cap.journey .time li:first-child::before{background:var(--seal)}.cap.journey .time strong{text-wrap:balance}
 }
 .cols{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;margin-top:22px}
 .cols h4{font:400 11px var(--mono);letter-spacing:.06em;color:var(--gray);margin:0 0 8px}
